@@ -1,0 +1,214 @@
+"use client";
+
+import { useState } from "react";
+import { Copy, Eye, EyeOff, MoreHorizontal, Plus } from "lucide-react";
+import { toast } from "sonner";
+
+import { PageHead } from "@/components/dashboard/page-head";
+import { StatusBadge } from "@/components/dashboard/status-badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import { slugify } from "@/lib/flags";
+
+type Env = {
+  id: string;
+  name: string;
+  description: string;
+  apiKey: string;
+  created: string;
+  lastUsed: string;
+  active: boolean;
+};
+
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+function randomKey(prefix: string) {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return `sb_${prefix}_${Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("")}`;
+}
+const mask = (k: string) => k.replace(/^(sb_[a-z0-9-]+_).*/, "$1••••••••••••••••");
+const prefixOf = (k: string) => k.split("_")[1];
+
+const initialEnvs: Env[] = [
+  { id: "prod", name: "Production", description: "Used by your live application", apiKey: "sb_prod_C8jf39Fh2kLm7pQ4", created: "Nov 2, 2025", lastUsed: "3 minutes ago", active: true },
+  { id: "dev", name: "Development", description: "Used for local and test environments", apiKey: "sb_dev_Qm4tX92LpR7vNa3K", created: "Nov 2, 2025", lastUsed: "2 hours ago", active: false },
+];
+
+const sections = ["General", "Environments", "Team access"] as const;
+
+export default function SettingsPage() {
+  const [section, setSection] = useState<(typeof sections)[number]>("Environments");
+  const [envs, setEnvs] = useState(initialEnvs);
+  const [visible, setVisible] = useState<Record<string, boolean>>({});
+  const [regen, setRegen] = useState<Env | null>(null);
+  const [typed, setTyped] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteTyped, setDeleteTyped] = useState("");
+
+  async function copyKey(env: Env) {
+    try {
+      await navigator.clipboard.writeText(env.apiKey);
+      toast.success(`${env.name} API key copied`);
+    } catch {
+      toast.error("Couldn't copy the key");
+    }
+  }
+
+  function closeRegen() {
+    setRegen(null);
+    setTyped("");
+  }
+
+  function confirmRegen() {
+    if (!regen) return;
+    setEnvs((prev) => prev.map((e) => (e.id === regen.id ? { ...e, apiKey: randomKey(prefixOf(e.apiKey)), created: "Just now", lastUsed: "Never" } : e)));
+    setVisible((v) => ({ ...v, [regen.id]: false }));
+    closeRegen();
+    toast.success("New API key generated");
+  }
+
+  function addEnv() {
+    const slug = slugify(newName);
+    if (!slug) return;
+    setEnvs((prev) => [...prev, { id: crypto.randomUUID(), name: newName.trim(), description: newDesc.trim() || "No description", apiKey: randomKey(slug), created: "Just now", lastUsed: "Never", active: false }]);
+    setAdding(false);
+    setNewName("");
+    setNewDesc("");
+    toast.success("Environment added");
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-8 sm:px-8 sm:py-10">
+      <PageHead title="Project settings" description="Manage environments, API keys, and project details." />
+
+      <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+        <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto lg:flex-col">
+          {sections.map((s) => (
+            <button
+              key={s}
+              onClick={() => setSection(s)}
+              aria-current={section === s ? "page" : undefined}
+              className={cn("whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground", section === s && "bg-muted text-foreground")}
+            >
+              {s}
+            </button>
+          ))}
+          <button onClick={() => setDeleting(true)} className="whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10">
+            Delete project
+          </button>
+        </nav>
+
+        <div className="space-y-5">
+          {section !== "Environments" ? (
+            <div className="rounded-2xl border border-dashed bg-background p-12 text-center">
+              <h2 className="text-lg font-semibold">{section}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">This section isn&apos;t part of the design yet.</p>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold">Environments</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Use separate API keys for development and live traffic.</p>
+                </div>
+                <Button variant="outline" onClick={() => setAdding(true)}><Plus className="size-[18px]" strokeWidth={1.5} /> Add environment</Button>
+              </div>
+
+              {envs.map((env) => (
+                <section key={env.id} className="overflow-hidden rounded-2xl border bg-background">
+                  <div className="flex items-center gap-4 p-5">
+                    <span className={cn("flex size-10 items-center justify-center rounded-xl text-sm font-semibold", env.active ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>
+                      {env.name[0].toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="flex items-center gap-2 font-semibold">{env.name} {env.active && <StatusBadge tone="success">ACTIVE</StatusBadge>}</h3>
+                      <p className="text-sm text-muted-foreground">{env.description}</p>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label={`${env.name} options`}><MoreHorizontal className="size-5" strokeWidth={1.5} /></Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => copyKey(env)}>Copy API key</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => setRegen(env)} className="text-destructive focus:text-destructive">Regenerate key</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                  <div className="border-t bg-muted/30 p-5">
+                    <span className="text-xs font-medium text-muted-foreground">API key</span>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <code className="min-w-0 flex-1 truncate rounded-lg border bg-background px-3 py-2.5 font-mono text-sm">
+                        {visible[env.id] ? env.apiKey : mask(env.apiKey)}
+                      </code>
+                      <Button variant="outline" onClick={() => setVisible((v) => ({ ...v, [env.id]: !v[env.id] }))}>
+                        {visible[env.id] ? <EyeOff className="size-[18px]" strokeWidth={1.5} /> : <Eye className="size-[18px]" strokeWidth={1.5} />}
+                        {visible[env.id] ? "Hide" : "Show"}
+                      </Button>
+                      <Button variant="outline" onClick={() => copyKey(env)}><Copy className="size-[18px]" strokeWidth={1.5} /> Copy</Button>
+                    </div>
+                    <p className="mt-3 text-xs text-muted-foreground">Created {env.created} · Last used {env.lastUsed}</p>
+                  </div>
+                  {env.active && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t p-5">
+                      <div className="text-sm"><b className="font-medium">Regenerate this key</b><p className="text-muted-foreground">Apps using the current key will stop working.</p></div>
+                      <Button variant="destructive" onClick={() => setRegen(env)}>Regenerate</Button>
+                    </div>
+                  )}
+                </section>
+              ))}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Regenerate */}
+      <Dialog open={!!regen} onOpenChange={(o) => !o && closeRegen()}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Regenerate {regen?.name} API key?</DialogTitle><DialogDescription className="sr-only">Confirm key regeneration.</DialogDescription></DialogHeader>
+          <div className="flex gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm">
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-500 text-xs font-bold text-white">!</span>
+            <p>The current key will stop working immediately. Update every app that uses it to avoid failed evaluations.</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="regen-confirm">Type &quot;regenerate&quot; to continue</Label>
+            <Input id="regen-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="regenerate" autoComplete="off" />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={closeRegen}>Cancel</Button>
+            <Button variant="destructive" disabled={typed.trim().toLowerCase() !== "regenerate"} onClick={confirmRegen}>Regenerate key</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add environment */}
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Add an environment</DialogTitle><DialogDescription className="sr-only">Name the environment. A new API key is generated for it.</DialogDescription></DialogHeader>
+          <form id="add-env" onSubmit={(e) => { e.preventDefault(); addEnv(); }} className="space-y-4">
+            <div className="space-y-2"><Label htmlFor="env-name">Environment name</Label><Input id="env-name" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Staging" /></div>
+            <div className="space-y-2"><Label htmlFor="env-desc">Description</Label><Input id="env-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="What is it used for?" /><p className="text-xs text-muted-foreground">A new API key is generated automatically.</p></div>
+          </form>
+          <DialogFooter><Button variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" form="add-env" disabled={!slugify(newName)}>Add environment</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete project */}
+      <Dialog open={deleting} onOpenChange={(o) => { setDeleting(o); if (!o) setDeleteTyped(""); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Delete Northstar?</DialogTitle><DialogDescription>This permanently deletes the project, its flags, environments and API keys. This can&apos;t be undone.</DialogDescription></DialogHeader>
+          <div className="space-y-2"><Label htmlFor="del-confirm">Type &quot;Northstar&quot; to continue</Label><Input id="del-confirm" value={deleteTyped} onChange={(e) => setDeleteTyped(e.target.value)} autoComplete="off" /></div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleting(false)}>Cancel</Button>
+            <Button variant="destructive" disabled={deleteTyped !== "Northstar"} onClick={() => { setDeleting(false); setDeleteTyped(""); toast.success("Project deleted (demo only)"); }}>Delete project</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

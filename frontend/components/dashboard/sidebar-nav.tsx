@@ -1,0 +1,65 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronDown, Flag, FolderKanban, History, Settings } from "lucide-react";
+import { Logo } from "@/components/logo";
+import { cn } from "@/lib/utils";
+
+const workspace = [
+  { href: "/projects", label: "Projects", icon: FolderKanban },
+  { href: "/flags", label: "Flags", icon: Flag },
+  { href: "/history", label: "History", icon: History },
+];
+const manage = [{ href: "/settings", label: "Settings", icon: Settings }];
+
+function NavGroup({ items }: { items: typeof workspace }) {
+  const pathname = usePathname();
+  return (
+    <nav className="flex flex-col gap-0.5">
+      {items.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href || pathname?.startsWith(`${href}/`);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              active && "bg-muted text-foreground"
+            )}
+          >
+            <Icon className="size-5" strokeWidth={1.5} aria-hidden="true" />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function SidebarNav() {
+  return (
+    <div className="flex h-full flex-col gap-2 p-4">
+      <div className="px-2 pb-4 pt-1">
+        <Logo />
+      </div>
+      <span className="px-3 text-xs font-medium text-muted-foreground">Workspace</span>
+      <NavGroup items={workspace} />
+      <span className="mt-4 px-3 text-xs font-medium text-muted-foreground">Manage</span>
+      <NavGroup items={manage} />
+      <div className="mt-auto border-t pt-3">
+        <button className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-muted">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+            AM
+          </span>
+          <span className="min-w-0 flex-1 text-sm leading-tight">
+            <b className="block truncate font-medium">Alex Morgan</b>
+            <small className="block truncate text-xs text-muted-foreground">alex@northstar.io</small>
+          </span>
+          <ChevronDown className="size-4 text-muted-foreground" strokeWidth={1.5} />
+        </button>
+      </div>
+    </div>
+  );
+}
