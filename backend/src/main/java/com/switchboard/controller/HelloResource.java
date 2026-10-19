@@ -1,4 +1,4 @@
-package com.switchboard;
+package com.switchboard.controller;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
