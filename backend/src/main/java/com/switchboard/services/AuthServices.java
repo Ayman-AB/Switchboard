@@ -27,5 +27,12 @@ public class AuthServices {
         return userDAO.findByEmail(email);
     }
 
+    public User getUserById(Long id){
+        // Implement logic to retrieve user by id
+        if (id == null) {
+            throw new IllegalArgumentException("ID cannot be null");
+        }
+        return userDAO.findById(id);
+    }
 }
  

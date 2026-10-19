@@ -20,17 +20,29 @@ export default function LoginPage() {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(false);
-    // Demo behaviour from the prototype: any non-empty email + password succeeds.
-    // Replace with your real auth call (e.g. signIn / server action).
-    window.setTimeout(() => {
+    await handleLogin();
+  }
+
+  async function handleLogin() {
+    setLoading(true);
+    setError(false);
+    const response = await fetch(`http://localhost:8080/switchboard/api/auth/login`, {
+      method: "POST",
+      credentials : "include",
+      body: new URLSearchParams({ email, password }),
+    });
+    if(response.ok) {
       setLoading(false);
-      if (email && password) router.push("/projects");
-      else setError(true);
-    }, 600);
+      router.push("/");
+    }
+    else{
+      setLoading(false);
+      setError(true);
+    }
   }
 
   return (
@@ -95,10 +107,10 @@ export default function LoginPage() {
         </div>
 
         <div className="flex items-center justify-between text-sm">
-          <label className="flex cursor-pointer items-center gap-2">
+          <Label className="flex cursor-pointer items-center gap-2">
             <Checkbox checked={remember} onCheckedChange={(v) => setRemember(v === true)} />
             Remember me
-          </label>
+          </Label>
           <Link href="/forgot-password" className="font-medium text-primary hover:underline">
             Forgot password?
           </Link>
