@@ -1,0 +1,60 @@
+package com.switchboard.dao;
+
+import java.util.List;
+
+import com.switchboard.model.Environment;
+import com.switchboard.model.Project;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
+@ApplicationScoped
+public class ProjectDAO {
+
+    @PersistenceContext(unitName = "default")
+    private EntityManager entityManager;
+
+    public Project create(Project project) {
+        entityManager.persist(project);
+        entityManager.flush(); // pour obtenir l'id tout de suite
+        return project;
+    }
+
+    public Environment createEnvironment(Environment env) {
+        entityManager.persist(env);
+        return env;
+    }
+
+    public List<Project> findByOwner(Long ownerId) {
+        return entityManager
+                .createQuery("SELECT p FROM Project p WHERE p.ownerId = :owner ORDER BY p.createdAt DESC", Project.class)
+                .setParameter("owner", ownerId)
+                .getResultList();
+    }
+
+    public Project findById(Long id) {
+        return entityManager.find(Project.class, id);
+    }
+
+    public void delete(Project project) {
+        // environnements, flags, etc. : supprimes par ON DELETE CASCADE (base de donnees)
+        entityManager.remove(project);
+    }
+
+    public long countFlags(Long projectId) {
+        Number n = (Number) entityManager
+                .createNativeQuery("SELECT count(*) FROM flags WHERE project_id = :id")
+                .setParameter("id", projectId)
+                .getSingleResult();
+        return n.longValue();
+    }
+
+    public long countEnvironments(Long projectId) {
+        Number n = (Number) entityManager
+                .createNativeQuery("SELECT count(*) FROM environments WHERE project_id = :id")
+                .setParameter("id", projectId)
+                .getSingleResult();
+        return n.longValue();
+    }
+}
