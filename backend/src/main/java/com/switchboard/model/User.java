@@ -4,24 +4,24 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 
-@Entity 
+@Entity
 @Table(name = "users")
 public class User {
-    
-    @Id 
+
+    @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column 
+    @Column
     private String fullname;
 
-    @Column 
+    @Column
     private String email;
 
-    @Column 
+    @Column
     private String password_hash;
 
-    @Column 
+    @Column
     private String role;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -31,7 +31,6 @@ public class User {
     protected void onCreate() {
         created_at = LocalDateTime.now();
     }
-    
 
     public User() {
     }
@@ -92,7 +91,5 @@ public class User {
     public void setCreated_at(LocalDateTime created_at) {
         this.created_at = created_at;
     }
- 
-    
 
 }
