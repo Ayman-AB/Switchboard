@@ -22,8 +22,8 @@ public class EmailService {
         props.put("mail.smtp.host", "smtp.gmail.com");
         props.put("mail.smtp.port", "587");
         //TODO: Replace with your Gmail username and app password   
-        String username = "aymanseconde@gmail.com";
-        String password = "cwid dxwc oskj khli";
+        String username = "";
+        String password = "";
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
             throw new IllegalStateException(
                     "Set GMAIL_USERNAME and GMAIL_APP_PASSWORD environment variables to send email.");

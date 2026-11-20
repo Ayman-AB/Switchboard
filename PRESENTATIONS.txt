@@ -1,0 +1,219 @@
+## 1. Titre
+
+- Switchboard
+- Module : developpement d'une application web
+- Membres : Ayman, Oumy, [Votre prenom]
+- Encadrant : [Nom du professeur]
+- Date : [Date de presentation]
+
+## 2. Contexte et probleme
+
+- Les applications ajoutent regulierement de nouvelles fonctionnalites.
+- Certaines fonctionnalites peuvent etre incompletes, defaillantes ou necessiter une maintenance.
+- Modifier le code signifie generalement redéployer toute l'application.
+- Les equipes n'ont pas toujours de controle rapide sur les fonctionnalites, les utilisateurs ou les environnements.
+
+Exemple :
+
+- Lorsqu'une page de paiement est en panne, elle doit etre desactivee immediatement pour afficher une page de maintenance.
+
+## 3. Solution et objectifs
+
+Solution :
+
+- Switchboard est un tableau de bord permettant de contrôler les fonctionnalités sans redéploiement.
+- Une application cliente interroge une API REST pour connaître le comportement à afficher.
+
+Objectifs :
+
+- Activer ou desactiver une fonctionnalite.
+- Afficher une page de maintenance avec un message personnalise.
+- Cibler certains utilisateurs avec des règles.
+- Conserver l'historique des modifications.
+
+## 4. Utilisateurs et acteurs
+
+Manager / administrateur :
+
+- Se connecter.
+- Gerer les projets, environnements, fonctionnalités et règles.
+- Consulter l'historique.
+
+Application cliente :
+
+- Appeler l'API /evaluate.
+- Fournir une cle API.
+- Afficher la fonctionnalité ou la page de maintenance.
+
+Observateur, acteur optionnel :
+
+- Consulter les informations sans pouvoir les modifier.
+
+## 5. Fonctionnalites principales
+
+Gerees par le manager :
+
+- Gerer les projets.
+- Creer, modifier et supprimer des fonctionnalités.
+- Activer ou desactiver une fonctionnalite.
+- Configurer un message de maintenance.
+- Definir des règles par utilisateur.
+- Gerer les clés API.
+- Consulter l'historique.
+- Séparer les environnements DEV et PROD.
+
+Gerees par l'application cliente :
+
+- Envoyer une demande a l'API /evaluate.
+- Identifier l'environnement concerne.
+- Fournir une clé API valide.
+- Recevoir le resultat : fonctionnalite autorisee ou maintenance active.
+
+## 6. Perimetre
+
+Fonctionnalites incluses :
+
+ Tableau de bord.
+ Gestion des projets et des fonctionnalites.
+ Activation/desactivation.
+ Maintenance personnalisee.
+ Règles simples par utilisateur.
+ Environnements DEV et PROD.
+ Cle API.
+ Historique des modifications.
+
+Fonctionnalites exclues :
+
+ Deploiement progressif par pourcentage.
+ Programmation de maintenance.
+ Mise a jour en temps réel avec WebSocket.
+ SDK pour les applications clientes.
+ Facturation.
+
+## 7. Analyse fonctionnelle
+
+Diagramme de cas d'utilisation :
+
+- Manager : gerer les projets, fonctionnalités, règles, clés API et historique.
+- Application cliente : envoyer une clé API et demander l'evaluation d'une fonctionnalite.
+
+Scenario 1 - Desactiver le paiement :
+
+- Le manager desactive la fonctionnalité checkout.
+- L'application cliente appelle /evaluate.
+- L'API indique que le paiement est en maintenance.
+- L'application affiche le message configure.
+
+Scenario 2 - Autoriser un utilisateur test :
+
+- Une règle cible l'utilisateur du testeur.
+- Cette règle est verifiee avant le résultat general.
+- Le testeur peut contourner la maintenance.
+- Les autres utilisateurs voient la page de maintenance.
+
+Scenario 3 - Appeler l'API depuis une application cliente :
+
+- L'application envoie sa clé API.
+- Le serveur verifie la clé et l'environnement.
+- Le serveur recherche la fonctionnalite et applique ses règles.
+- Il renvoie la decision finale au format JSON.
+
+Règles principales :
+
+- Une cle de fonctionnalité est unique dans un projet.
+- Chaque environnement possède son propre état.
+- La première règle correspondante est appliquée.
+- Les clés API sont enregistrées sous forme hachée.
+
+## 8. Architecture
+
+Architecture proposee : architecture a trois tiers.
+
+Presentation :
+
+- Tableau de bord développé avec Next.js.
+- Applications clientes appelant l'API REST.
+
+Logique applicative :
+
+- API Jakarta EE/JAX-RS.
+- Hébergement sur WildFly.
+- Organisation en couches : contrôleur, service et accès aux données.
+
+Persistance :
+
+- PostgreSQL.
+
+Flux de /evaluate :
+
+1. Vérification de la clé API.
+2. Vérification de l'environnement.
+3. Recherche de la fonctionnalite.
+4. Application des règles.
+5. Retour de la décision au client.
+
+## 9. Modele de données
+
+Entités principales :
+
+- User
+- Project
+- Environment
+- ApiKey
+- Flag
+- FlagConfig
+- FlagRule
+- FlagHistory
+
+Relations principales :
+
+- Un utilisateur possède plusieurs projets.
+- Un projet contient plusieurs environnements.
+- Un projet contient plusieurs fonctionnalites.
+- Chaque fonctionnalite possède une configuration par environnement.
+- Une configuration peut avoir plusieurs règles.
+- Les modifications sont enregistrees dans l'historique.
+
+Principe important :
+
+- La fonctionnalite existe une seule fois dans un projet.
+- Son état et ses règles sont stockés séparément pour chaque environnement.
+
+## 10. Technologies
+
+| Element | Technologie |
+|---|---|
+| Interface | Next.js |
+| Backend | Jakarta EE 11 |
+| Serveur d'application | WildFly |
+| API | REST avec JAX-RS |
+| Base de données | PostgreSQL |
+| Sécurité | Authentification, JWT et clés API hachées |
+| Conteneurisation | Docker |
+| Accès aux données | JPA/Hibernate |
+
+## 11. Plan de travail
+
+Octobre :
+
+- Analyse des besoins.
+- Définition des rôles et des fonctionnalités.
+
+Novembre :
+
+- Conception de l'architecture.
+- Création du modèle de données.
+- Développement du backend.
+
+Decembre :
+
+- Développement du tableau de bord.
+- Intégration frontend/backend.
+- Tests.
+- Documentation et déploiement.
+
+Répartition possible :
+
+- Ayman : authentification, clés API, règles, /evaluate, historique, environnements DEV/PROD.
+- Oumy : projets, fonctionnalités, activation/desactivation, maintenance.
+- [Votre prénom] : [interface, base de données ou service précis].
