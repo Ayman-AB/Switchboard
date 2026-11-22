@@ -48,8 +48,8 @@ public class ApiKeys {
     }
 
     @Transactional
-    public List<ApiKey> list(Long userId) {
-        return apiKeyDAO.findByUserId(userId);
+    public List<ApiKey> list(Long userId, ApiKey.Environment environment) {
+        return apiKeyDAO.findByUserIdAndEnvironment(userId, environment);
     }
 
     @Transactional

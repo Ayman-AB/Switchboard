@@ -19,6 +19,7 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -31,7 +32,9 @@ public class ApiKeyController {
     private ApiKeys apiKeys;
 
     @GET
-    public Response list(@Context HttpServletRequest request) {
+    public Response list(
+            @QueryParam("environment") String environment,
+            @Context HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         Object sessionUserId = session == null ? null : session.getAttribute("userid");
         if (!(sessionUserId instanceof Number userIdNumber)) {
@@ -41,7 +44,18 @@ public class ApiKeyController {
         }
         Long userId = userIdNumber.longValue();
 
-        List<Map<String, Object>> keys = apiKeys.list(userId).stream()
+        ApiKey.Environment selectedEnvironment;
+        if ("dev".equalsIgnoreCase(environment)) {
+            selectedEnvironment = ApiKey.Environment.DEV;
+        } else if ("prod".equalsIgnoreCase(environment)) {
+            selectedEnvironment = ApiKey.Environment.PROD;
+        } else {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "Environment must be dev or prod"))
+                    .build();
+        }
+
+        List<Map<String, Object>> keys = apiKeys.list(userId, selectedEnvironment).stream()
                 .map(key -> Map.<String, Object>of(
                         "id", key.getId(),
                         "name", key.getName(),

@@ -21,11 +21,14 @@ public class ApiKeyDAO {
         return apiKey;
     }
 
-    public List<ApiKey> findByUserId(Long userId) {
+    public List<ApiKey> findByUserIdAndEnvironment(Long userId, ApiKey.Environment environment) {
         return entityManager.createQuery(
-                        "SELECT k FROM ApiKey k WHERE k.owner.id = :userId ORDER BY k.createdAt DESC",
+                        "SELECT k FROM ApiKey k "
+                                + "WHERE k.owner.id = :userId AND k.environment = :environment "
+                                + "ORDER BY k.createdAt DESC",
                         ApiKey.class)
                 .setParameter("userId", userId)
+                .setParameter("environment", environment)
                 .getResultList();
     }
 

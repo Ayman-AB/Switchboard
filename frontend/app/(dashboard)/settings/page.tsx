@@ -74,7 +74,7 @@ export default function SettingsPage() {
   useEffect(() => {
     let cancelled = false;
 
-    fetch(API_KEYS_URL, { credentials: "include" })
+    fetch(`${API_KEYS_URL}?environment=${activeEnvironment}`, { credentials: "include" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not load API keys");
         return (await response.json()) as ApiKeyRecord[];
@@ -110,7 +110,7 @@ export default function SettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [activeEnvironment]);
 
   async function copyKey(env: Env) {
     try {
@@ -217,6 +217,8 @@ export default function SettingsPage() {
     }
   }
 
+  const selectedEnvs = envs.filter((env) => env.environment === activeEnvironment);
+
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-8 sm:px-8 sm:py-10">
       <PageHead title="Project settings" description="Manage environments, API keys, and project details." />
@@ -254,7 +256,7 @@ export default function SettingsPage() {
                 <Button variant="outline" onClick={() => setAdding(true)}><Plus className="size-[18px]" strokeWidth={1.5} /> Add API key</Button>
               </div>
 
-              {envs.map((env) => (
+              {selectedEnvs.map((env) => (
                 <section key={env.id} className="overflow-hidden rounded-2xl border bg-background">
                   <div className="flex items-center gap-4 p-5">
                     <span className={cn("flex size-10 items-center justify-center rounded-xl text-sm font-semibold", env.active ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>
