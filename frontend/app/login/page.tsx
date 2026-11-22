@@ -10,9 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUser } from "@/components/user-provider";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { verify } = useUser();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -24,24 +26,22 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     setError(false);
-    await handleLogin();
-  }
+    try {
+      const response = await fetch("http://localhost:8080/switchboard/api/auth/login", {
+        method: "POST",
+        credentials: "include",
+        body: new URLSearchParams({ email, password }),
+      });
+      if (!response.ok || !(await verify())) {
+        setError(true);
+        return;
+      }
 
-  async function handleLogin() {
-    setLoading(true);
-    setError(false);
-    const response = await fetch(`http://localhost:8080/switchboard/api/auth/login`, {
-      method: "POST",
-      credentials : "include",
-      body: new URLSearchParams({ email, password }),
-    });
-    if(response.ok) {
-      setLoading(false);
-      router.push("/");
-    }
-    else{
-      setLoading(false);
+      router.replace("/projects");
+    } catch {
       setError(true);
+    } finally {
+      setLoading(false);
     }
   }
 

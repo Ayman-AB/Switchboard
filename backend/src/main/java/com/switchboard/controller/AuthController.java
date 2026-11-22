@@ -14,8 +14,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
 
 @Path("/auth")
 public class AuthController{
@@ -30,6 +34,39 @@ public class AuthController{
     private EmailService emailService;
     @Inject
     private PasswordResetService passwordResetService;
+
+    @GET
+    @Path("/me")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response currentUser(@Context HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        Object sessionUserId = session == null ? null : session.getAttribute("userid");
+        if (!(sessionUserId instanceof Number userIdNumber)) {
+            return Response.status(HttpServletResponse.SC_UNAUTHORIZED).build();
+        }
+
+        User user = authServices.getUserById(userIdNumber.longValue());
+        if (user == null) {
+            return Response.status(HttpServletResponse.SC_UNAUTHORIZED).build();
+        }
+
+        return Response.ok(java.util.Map.of(
+                "id", user.getId(),
+                "fullname", user.getFullname(),
+                "email", user.getEmail(),
+                "role", user.getRole()))
+                .build();
+    }
+
+    @POST
+    @Path("/logout")
+    public Response logout(@Context HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        return Response.noContent().build();
+    }
 
     @POST
     @Path("/register")
