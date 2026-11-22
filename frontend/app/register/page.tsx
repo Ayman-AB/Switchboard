@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRouter } from "next/dist/client/components/navigation";
+import { toast } from "sonner";
 
 export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -17,21 +18,15 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const router = useRouter();
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
-    setNotice("");
-
     if (password !== confirmPassword) {
-      setError("Your passwords don’t match. Please try again.");
+      toast.error("Your passwords don’t match. Please try again.");
       return;
     }
     await createAccount();
-    // setNotice("Account creation isn’t connected in this prototype yet.");
   }
 
   async function createAccount() {
@@ -42,7 +37,7 @@ export default function RegisterPage() {
       });
 
       if (!response.ok) {
-        setError(
+        toast.error(
           response.status === 409
             ? "An account with this email already exists."
             : "Unable to create your account. Please try again.",
@@ -50,11 +45,11 @@ export default function RegisterPage() {
         return;
       }
 
-      setNotice("Account created successfully! Please check your email to verify your account.");
+      toast.success("Account created successfully. Please log in.");
       router.push("/login");
     } catch (error) {
       console.error("Error creating account:", error);
-      setError("An error occurred while creating your account. Please try again.");
+      toast.error("An error occurred while creating your account. Please try again.");
     }
   }
 
@@ -66,17 +61,6 @@ export default function RegisterPage() {
           <p className="text-sm text-muted-foreground">Get started with Switchboard for free.</p>
         </div>
 
-        {error && (
-          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="rounded-lg border border-border bg-muted p-3.5 text-sm text-muted-foreground">
-            {notice}
-          </p>
-        )}
-
         <div className="space-y-2">
           <Label htmlFor="name">Full name</Label>
           <Input
@@ -87,8 +71,6 @@ export default function RegisterPage() {
             value={name}
             onChange={(event) => {
               setName(event.target.value);
-              setError("");
-              setNotice("");
             }}
             required
             className="h-11"
@@ -106,8 +88,6 @@ export default function RegisterPage() {
             value={email}
             onChange={(event) => {
               setEmail(event.target.value);
-              setError("");
-              setNotice("");
             }}
             required
             className="h-11"
@@ -125,8 +105,6 @@ export default function RegisterPage() {
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
-                setError("");
-                setNotice("");
               }}
               placeholder="At least 8 characters"
               minLength={8}
@@ -155,13 +133,10 @@ export default function RegisterPage() {
               value={confirmPassword}
               onChange={(event) => {
                 setConfirmPassword(event.target.value);
-                setError("");
-                setNotice("");
               }}
               placeholder="Re-enter your password"
               minLength={8}
               required
-              aria-invalid={Boolean(error)}
               className="h-11 pr-11"
             />
             <button

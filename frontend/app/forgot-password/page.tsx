@@ -9,6 +9,7 @@ import { AuthPageShell } from "@/components/auth-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
 
 type ResetStep = "verify-email" | "reset-password";
 
@@ -22,16 +23,11 @@ export default function ForgotPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [sendingCode, setSendingCode] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
 
   async function handleVerificationSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
-    setNotice("");
-
     if (!codeSent) {
       setSendingCode(true);
       try {
@@ -44,25 +40,25 @@ export default function ForgotPasswordPage() {
           if (response.status === 404) {
             const contentType = response.headers.get("content-type") ?? "";
             if (contentType.includes("text/plain")) {
-              setError((await response.text()).trim());
+              toast.error((await response.text()).trim());
             } else {
-              setError("The password-reset URL was not found. Check that the backend is deployed at the expected URL.");
+              toast.error("The password-reset URL was not found. Check that the backend is deployed at the expected URL.");
             }
           } else if (response.status === 400) {
-            setError("Enter a valid email address.");
+            toast.error("Enter a valid email address.");
           } else if (response.status >= 500) {
-            setError("The server could not send the email. Check the Gmail settings and backend logs.");
+            toast.error("The server could not send the email. Check the Gmail settings and backend logs.");
           } else {
-            setError(`The request failed with status ${response.status}.`);
+            toast.error(`The request failed with status ${response.status}.`);
           }
           return;
         }
 
         setCodeSent(true);
-        setNotice("Reset code sent. Check your email.");
+        toast.success("Reset code sent. Check your email.");
       } catch (sendError) {
         console.error("Error sending password reset code:", sendError);
-        setError("Could not reach the backend at localhost:8080. Make sure it is running and try again.");
+        toast.error("Could not reach the backend at localhost:8080. Make sure it is running and try again.");
       } finally {
         setSendingCode(false);
       }
@@ -70,7 +66,7 @@ export default function ForgotPasswordPage() {
     }
 
     if (!/^\d{6}$/.test(verificationCode)) {
-      setError("Enter the 6-digit verification code.");
+      toast.error("Enter the 6-digit verification code.");
       return;
     }
 
@@ -79,16 +75,13 @@ export default function ForgotPasswordPage() {
 
   async function handlePasswordSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
-    setNotice("");
-
     if (password.length < 8) {
-      setError("Your password must be at least 8 characters.");
+      toast.error("Your password must be at least 8 characters.");
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Your passwords don’t match. Please try again.");
+      toast.error("Your passwords don’t match. Please try again.");
       return;
     }
 
@@ -105,21 +98,22 @@ export default function ForgotPasswordPage() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          setError("The reset code is invalid or has expired. Request a new code and try again.");
+          toast.error("The reset code is invalid or has expired. Request a new code and try again.");
         } else if (response.status === 404) {
-          setError("No account was found for this email.");
+          toast.error("No account was found for this email.");
         } else if (response.status === 400) {
-          setError("Check the reset code and password, then try again.");
+          toast.error("Check the reset code and password, then try again.");
         } else {
-          setError(`Could not reset the password (status ${response.status}).`);
+          toast.error(`Could not reset the password (status ${response.status}).`);
         }
         return;
       }
 
+      toast.success("Password reset successfully. Please log in.");
       router.push("/login");
     } catch (resetError) {
       console.error("Error resetting password:", resetError);
-      setError("Could not reach the backend. Make sure it is running and try again.");
+      toast.error("Could not reach the backend. Make sure it is running and try again.");
     } finally {
       setResettingPassword(false);
     }
@@ -127,8 +121,6 @@ export default function ForgotPasswordPage() {
 
   function goBackToVerification() {
     setStep("verify-email");
-    setError("");
-    setNotice("");
   }
 
   return (
@@ -192,17 +184,6 @@ export default function ForgotPasswordPage() {
           Reset codes expire after 10 minutes.
         </p>
 
-        {error && (
-          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="rounded-lg border border-border bg-muted p-3.5 text-sm text-muted-foreground">
-            {notice}
-          </p>
-        )}
-
         {step === "verify-email" ? (
           <form onSubmit={handleVerificationSubmit} className="flex flex-col gap-5">
             <div className="space-y-2">
@@ -214,8 +195,6 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
-                  setError("");
-                  setNotice("");
                   setCodeSent(false);
                   setVerificationCode("");
                 }}
@@ -235,8 +214,6 @@ export default function ForgotPasswordPage() {
                   value={verificationCode}
                   onChange={(event) => {
                     setVerificationCode(event.target.value);
-                    setError("");
-                    setNotice("");
                   }}
                   placeholder="Enter your 6-digit code"
                   pattern="[0-9]{6}"
@@ -276,8 +253,6 @@ export default function ForgotPasswordPage() {
                   value={password}
                   onChange={(event) => {
                     setPassword(event.target.value);
-                    setError("");
-                    setNotice("");
                   }}
                   placeholder="At least 8 characters"
                   minLength={8}
@@ -305,8 +280,6 @@ export default function ForgotPasswordPage() {
                   value={confirmPassword}
                   onChange={(event) => {
                     setConfirmPassword(event.target.value);
-                    setError("");
-                    setNotice("");
                   }}
                   placeholder="Re-enter your new password"
                   minLength={8}

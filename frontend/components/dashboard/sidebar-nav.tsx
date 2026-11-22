@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, Flag, FolderKanban, History, Home, LogOut, Settings } from "lucide-react";
@@ -8,6 +7,7 @@ import { Logo } from "@/components/logo";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useUser } from "@/components/user-provider";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 const workspace = [
   { href: "/projects", label: "Projects", icon: FolderKanban },
@@ -44,15 +44,13 @@ function NavGroup({ items }: { items: typeof workspace }) {
 export function SidebarNav() {
   const router = useRouter();
   const { logout } = useUser();
-  const [logoutError, setLogoutError] = useState(false);
 
   async function handleLogout() {
-    setLogoutError(false);
     try {
       await logout();
       router.replace("/");
     } catch {
-      setLogoutError(true);
+      toast.error("Could not log out. Please try again.");
     }
   }
 
@@ -92,7 +90,6 @@ export function SidebarNav() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {logoutError && <p role="alert" className="mt-2 px-2 text-xs text-destructive">Could not log out. Please try again.</p>}
       </div>
     </div>
   );
