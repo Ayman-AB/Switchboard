@@ -61,6 +61,9 @@ public class ApiKeyController {
                         "name", key.getName(),
                         "keyPrefix", key.getKeyPrefix(),
                         "status", key.getStatus().name(),
+                        "env", key.getEnvironment() == null
+                                ? "dev"
+                                : key.getEnvironment().name().toLowerCase(Locale.ROOT),
                         "environment", key.getEnvironment() == null
                                 ? "dev"
                                 : key.getEnvironment().name().toLowerCase(Locale.ROOT),
@@ -109,6 +112,7 @@ public class ApiKeyController {
                         "name", createdKey.apiKey().getName(),
                         "keyPrefix", createdKey.apiKey().getKeyPrefix(),
                         "status", createdKey.apiKey().getStatus().name(),
+                        "env", createdKey.apiKey().getEnvironment().name().toLowerCase(Locale.ROOT),
                         "environment", createdKey.apiKey().getEnvironment().name().toLowerCase(Locale.ROOT),
                         "createdAt", createdKey.apiKey().getCreatedAt(),
                         "key", createdKey.secret()))

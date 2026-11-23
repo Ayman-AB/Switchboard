@@ -18,7 +18,7 @@ import { slugify, type Environment } from "@/lib/flags";
 type Env = {
   id: string;
   name: string;
-  environment: Environment;
+  env: Environment;
   description: string;
   apiKey: string;
   keyPrefix: string;
@@ -32,7 +32,8 @@ type Env = {
 type ApiKeyRecord = {
   id: number;
   name: string;
-  environment: Environment;
+  env?: Environment;
+  environment?: Environment;
   keyPrefix: string;
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
@@ -48,10 +49,7 @@ function randomKey(prefix: string) {
 const mask = (k: string) => `${k.match(/^(?:sb_[a-z0-9-]+_|sk_live_)/i)?.[0] ?? ""}••••••••••••••••`;
 const prefixOf = (k: string) => k.split("_")[1];
 
-const initialEnvs: Env[] = [
-  { id: "prod", name: "Production", environment: "prod", description: "Used by your live application", apiKey: "sb_prod_C8jf39Fh2kLm7pQ4", keyPrefix: "sb_prod_", created: "Nov 2, 2025", lastUsed: "3 minutes ago", active: true, secretAvailable: true, persisted: false },
-  { id: "dev", name: "Development", environment: "dev", description: "Used for local and test environments", apiKey: "sb_dev_Qm4tX92LpR7vNa3K", keyPrefix: "sb_dev_", created: "Nov 2, 2025", lastUsed: "2 hours ago", active: false, secretAvailable: true, persisted: false },
-];
+const initialEnvs: Env[] = [];
 
 const sections = ["General", "Environments", "Team access"] as const;
 
@@ -76,35 +74,35 @@ export default function SettingsPage() {
 
     fetch(`${API_KEYS_URL}?environment=${activeEnvironment}`, { credentials: "include" })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Could not load API keys");
+        if (!response.ok) {
+          const body = await response.json().catch(() => null) as { error?: string } | null;
+          throw new Error(body?.error ?? "Could not load API keys");
+        }
         return (await response.json()) as ApiKeyRecord[];
       })
       .then((keys) => {
         if (cancelled) return;
-        setEnvs((previous) => {
-          const existingIds = new Set(previous.map((env) => env.id));
-          return [
-            ...previous,
-            ...keys
-              .filter((key) => !existingIds.has(`api-${key.id}`))
-              .map((key) => ({
-                id: `api-${key.id}`,
-                name: key.name,
-                environment: key.environment ?? "dev",
-                description: `${key.environment.toUpperCase()} API key`,
-                apiKey: key.key ?? key.keyPrefix,
-                keyPrefix: key.keyPrefix,
-                created: new Date(key.createdAt).toLocaleDateString(),
-                lastUsed: "Never",
-                active: key.status === "ACTIVE",
-                secretAvailable: false,
-                persisted: true,
-              })),
-          ];
-        });
+        setEnvs(keys.map((key) => {
+          const keyEnv = key.env ?? key.environment ?? activeEnvironment;
+          return {
+            id: `api-${key.id}`,
+            name: key.name,
+            env: keyEnv,
+            description: `${keyEnv.toUpperCase()} API key`,
+            apiKey: key.key ?? key.keyPrefix,
+            keyPrefix: key.keyPrefix,
+            created: new Date(key.createdAt).toLocaleDateString(),
+            lastUsed: "Never",
+            active: key.status === "ACTIVE",
+            secretAvailable: Boolean(key.key),
+            persisted: true,
+          };
+        }));
       })
-      .catch(() => {
-        if (!cancelled) toast.error("Couldn't load API keys");
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          toast.error(error instanceof Error ? error.message : "Couldn't load API keys");
+        }
       });
 
     return () => {
@@ -188,13 +186,17 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ name: newName.trim(), environment: activeEnvironment }),
       });
-      if (!response.ok) throw new Error("Could not create API key");
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(body?.error ?? "Could not create API key");
+      }
 
       const key = (await response.json()) as ApiKeyRecord;
+      const keyEnv = key.env ?? key.environment ?? activeEnvironment;
       const env: Env = {
         id: `api-${key.id}`,
         name: key.name,
-        environment: key.environment,
+        env: keyEnv,
         description: newDesc.trim() || "No description",
         apiKey: key.key ?? "",
         keyPrefix: key.keyPrefix,
@@ -217,7 +219,7 @@ export default function SettingsPage() {
     }
   }
 
-  const selectedEnvs = envs.filter((env) => env.environment === activeEnvironment);
+  const selectedEnvs = envs.filter((env) => env.env === activeEnvironment);
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-8 sm:px-8 sm:py-10">
@@ -263,7 +265,7 @@ export default function SettingsPage() {
                       {env.name[0].toUpperCase()}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h3 className="flex items-center gap-2 font-semibold">{env.name} <StatusBadge tone={env.environment === "prod" ? "success" : "neutral"}>{env.environment.toUpperCase()}</StatusBadge> {env.active && <StatusBadge tone="success">ACTIVE</StatusBadge>}</h3>
+                      <h3 className="flex items-center gap-2 font-semibold">{env.name} <StatusBadge tone={env.env === "prod" ? "success" : "neutral"}>{env.env.toUpperCase()}</StatusBadge> {env.active && <StatusBadge tone="success">ACTIVE</StatusBadge>}</h3>
                       <p className="text-sm text-muted-foreground">{env.description}</p>
                     </div>
                     <DropdownMenu>

@@ -4,8 +4,6 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -14,11 +12,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
 @Entity
 @Table(name = "api_keys")
 public class ApiKey {
-
     public enum Status {
         ACTIVE,
         INACTIVE
@@ -42,27 +40,29 @@ public class ApiKey {
     @Column(name = "key_prefix", nullable = false, length = 16)
     private String keyPrefix;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
-    private Status status;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "environment", nullable = false, length = 8, columnDefinition = "varchar(8) default 'DEV'")
-    private Environment environment;
+    @Column(nullable = false, length = 10)
+    private String env;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User owner;
+    @JoinColumn(name = "project_id", nullable = false)
+    private Project project;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by")
+    private User createdBy;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "last_used_at")
+    private LocalDateTime lastUsedAt;
+
+    @Column(name = "revoked_at")
+    private LocalDateTime revokedAt;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
-        if (environment == null) {
-            environment = Environment.DEV;
-        }
     }
 
     public ApiKey() {
@@ -96,27 +96,81 @@ public class ApiKey {
         this.keyPrefix = keyPrefix;
     }
 
+    public String getEnv() {
+        return env;
+    }
+
+    public void setEnv(String env) {
+        this.env = env;
+    }
+
+    public Project getProject() {
+        return project;
+    }
+
+    public void setProject(Project project) {
+        this.project = project;
+    }
+
+    public User getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(User createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    @Transient
     public Status getStatus() {
-        return status;
+        return revokedAt == null ? Status.ACTIVE : Status.INACTIVE;
     }
 
     public void setStatus(Status status) {
-        this.status = status;
+        if (status == Status.ACTIVE) {
+            revokedAt = null;
+        } else {
+            revokedAt = revokedAt == null ? LocalDateTime.now() : revokedAt;
+        }
     }
 
+    @Transient
     public Environment getEnvironment() {
-        return environment;
+        if (env == null) {
+            return null;
+        }
+        try {
+            return Environment.valueOf(env.toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     public void setEnvironment(Environment environment) {
-        this.environment = environment;
+        env = environment == null ? null : environment.name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    @Deprecated
     public void setOwner(User owner) {
-        this.owner = owner;
+        createdBy = owner;
     }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public LocalDateTime getLastUsedAt() {
+        return lastUsedAt;
+    }
+
+    public void setLastUsedAt(LocalDateTime lastUsedAt) {
+        this.lastUsedAt = lastUsedAt;
+    }
+
+    public LocalDateTime getRevokedAt() {
+        return revokedAt;
+    }
+
+    public void setRevokedAt(LocalDateTime revokedAt) {
+        this.revokedAt = revokedAt;
     }
 }

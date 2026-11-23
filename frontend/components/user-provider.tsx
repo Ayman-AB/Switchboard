@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useState } from "react";
 export type User = {
   id: number;
   fullname: string;
+  fullName?: string;
   email: string;
   role: string;
 };
