@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUser } from "@/components/user-provider";
 import { cn } from "@/lib/utils";
 import { slugify, type Environment } from "@/lib/flags";
 
@@ -55,6 +56,7 @@ const sections = ["General", "Environments", "Team access"] as const;
 
 export default function SettingsPage() {
   const { env: activeEnvironment } = useDashboard();
+  const { authenticatedFetch } = useUser();
   const [section, setSection] = useState<(typeof sections)[number]>("Environments");
   const [envs, setEnvs] = useState(initialEnvs);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
@@ -72,7 +74,7 @@ export default function SettingsPage() {
   useEffect(() => {
     let cancelled = false;
 
-    fetch(`${API_KEYS_URL}?environment=${activeEnvironment}`, { credentials: "include" })
+    authenticatedFetch(`${API_KEYS_URL}?environment=${activeEnvironment}`)
       .then(async (response) => {
         if (!response.ok) {
           const body = await response.json().catch(() => null) as { error?: string } | null;
@@ -108,7 +110,7 @@ export default function SettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeEnvironment]);
+  }, [activeEnvironment, authenticatedFetch]);
 
   async function copyKey(env: Env) {
     try {
@@ -122,9 +124,8 @@ export default function SettingsPage() {
   async function changeKeyStatus(env: Env) {
     const status = env.active ? "INACTIVE" : "ACTIVE";
     try {
-      const response = await fetch(`${API_KEYS_URL}/${env.id.slice(4)}/status`, {
+      const response = await authenticatedFetch(`${API_KEYS_URL}/${env.id.slice(4)}/status`, {
         method: "PUT",
-        credentials: "include",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ status }),
       });
@@ -141,9 +142,8 @@ export default function SettingsPage() {
     if (!keyToDelete) return;
     setDeletingKey(true);
     try {
-      const response = await fetch(`${API_KEYS_URL}/${keyToDelete.id.slice(4)}`, {
+      const response = await authenticatedFetch(`${API_KEYS_URL}/${keyToDelete.id.slice(4)}`, {
         method: "DELETE",
-        credentials: "include",
       });
       if (!response.ok) throw new Error("Could not delete API key");
 
@@ -180,9 +180,8 @@ export default function SettingsPage() {
     if (!slug) return;
     setCreating(true);
     try {
-      const response = await fetch(API_KEYS_URL, {
+      const response = await authenticatedFetch(API_KEYS_URL, {
         method: "POST",
-        credentials: "include",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ name: newName.trim(), environment: activeEnvironment }),
       });

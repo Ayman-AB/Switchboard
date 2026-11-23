@@ -6,6 +6,7 @@ import { ArrowRight, History as HistoryIcon, Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/dashboard-provider";
 import { PageHead } from "@/components/dashboard/page-head";
+import { useUser } from "@/components/user-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -50,6 +51,7 @@ function getInitials(actor: string) {
 
 export default function HistoryPage() {
   const { env } = useDashboard();
+  const { authenticatedFetch } = useUser();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -62,8 +64,7 @@ export default function HistoryPage() {
     setLoading(true);
     setLoadError("");
 
-    fetch(`${HISTORY_URL}?environment=${env}`, {
-      credentials: "include",
+    authenticatedFetch(`${HISTORY_URL}?environment=${env}`, {
       cache: "no-store",
     })
       .then(async (response) => {
@@ -87,7 +88,7 @@ export default function HistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [env]);
+  }, [authenticatedFetch, env]);
 
   const flagOptions = Array.from(new Map(entries.map((entry) => [entry.flagKey, entry.flagName])));
   const memberOptions = Array.from(new Set(entries.map((entry) => entry.actor)));

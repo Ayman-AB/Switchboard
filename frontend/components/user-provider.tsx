@@ -14,6 +14,7 @@ type UserContextValue = {
   user: User | null;
   isVerifying: boolean;
   verify: () => Promise<boolean>;
+  authenticatedFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
   logout: () => Promise<void>;
 };
 
@@ -47,6 +48,17 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const authenticatedFetch = useCallback(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await fetch(input, {
+      ...init,
+      credentials: "include",
+    });
+    if (response.status === 401) {
+      setUser(null);
+    }
+    return response;
+  }, []);
+
   const logout = useCallback(async () => {
     const response = await fetch(`${AUTH_URL}/logout`, {
       method: "POST",
@@ -60,7 +72,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <UserContext.Provider value={{ user, isVerifying, verify, logout }}>
+    <UserContext.Provider value={{ user, isVerifying, verify, authenticatedFetch, logout }}>
       {children}
     </UserContext.Provider>
   );
