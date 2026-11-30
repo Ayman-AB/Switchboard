@@ -18,6 +18,7 @@ public class UserDAO {
         entityManager.persist(user);
         return user;
     }
+
     public User findByEmail(String email){
         return entityManager.createQuery("SELECT u FROM User u where u.email = :email", User.class)
                 .setParameter("email", email)
@@ -29,6 +30,9 @@ public class UserDAO {
 
     public User findById(Long id){
         return entityManager.find(User.class, id);
+    }
+    public User update(User user){
+        return entityManager.merge(user);
     }
 
 }

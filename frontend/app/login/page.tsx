@@ -10,38 +10,37 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUser } from "@/components/user-provider";
+import { toast } from "sonner";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { verify } = useUser();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
-  const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    setError(false);
-    await handleLogin();
-  }
+    try {
+      const response = await fetch("http://localhost:8080/switchboard/api/auth/login", {
+        method: "POST",
+        credentials: "include",
+        body: new URLSearchParams({ email, password }),
+      });
+      if (!response.ok || !(await verify())) {
+        toast.error("We couldn't log you in. Check your email and password, then try again.");
+        return;
+      }
 
-  async function handleLogin() {
-    setLoading(true);
-    setError(false);
-    const response = await fetch(`http://localhost:8080/switchboard/api/auth/login`, {
-      method: "POST",
-      credentials : "include",
-      body: new URLSearchParams({ email, password }),
-    });
-    if(response.ok) {
+      router.replace("/projects");
+    } catch {
+      toast.error("Couldn't verify your login. Please try again.");
+    } finally {
       setLoading(false);
-      router.push("/");
-    }
-    else{
-      setLoading(false);
-      setError(true);
     }
   }
 
@@ -53,21 +52,6 @@ export default function LoginPage() {
           <p className="text-sm text-muted-foreground">Log in to manage your feature flags.</p>
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="flex gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3.5 text-sm"
-          >
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-destructive text-xs font-bold text-white">
-              !
-            </span>
-            <div>
-              <b className="font-semibold text-destructive">We couldn&apos;t log you in</b>
-              <p className="mt-0.5 text-muted-foreground">Check your email and password, then try again.</p>
-            </div>
-          </div>
-        )}
-
         <div className="space-y-2">
           <Label htmlFor="email">Work email</Label>
           <Input
@@ -77,7 +61,6 @@ export default function LoginPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@company.com"
-            aria-invalid={error && !email}
             className="h-11"
           />
         </div>
@@ -92,7 +75,6 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              aria-invalid={error && !password}
               className="h-11 pr-11"
             />
             <button

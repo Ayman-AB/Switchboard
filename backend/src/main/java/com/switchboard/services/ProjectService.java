@@ -23,7 +23,7 @@ public class ProjectService {
     @Transactional
     public ProjectDTO createProject(Long ownerId, String name, String description) {
         Project project = new Project();
-        project.setOwnerId(ownerId);
+        project.setOwner(projectDAO.getUserReference(ownerId));
         project.setName(name);
         project.setDescription(description);
         projectDAO.create(project);
@@ -45,7 +45,7 @@ public class ProjectService {
     /** Retourne le projet seulement s'il appartient a l'utilisateur, sinon null. */
     public Project getOwnedProject(Long ownerId, Long projectId) {
         Project p = projectDAO.findById(projectId);
-        if (p == null || !p.getOwnerId().equals(ownerId)) {
+        if (p == null || !p.getOwner().getId().equals(ownerId)) {
             return null;
         }
         return p;

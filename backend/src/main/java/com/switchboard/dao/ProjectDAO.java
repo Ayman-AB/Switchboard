@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.switchboard.model.Environment;
 import com.switchboard.model.Project;
+import com.switchboard.model.User;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -28,9 +29,13 @@ public class ProjectDAO {
 
     public List<Project> findByOwner(Long ownerId) {
         return entityManager
-                .createQuery("SELECT p FROM Project p WHERE p.ownerId = :owner ORDER BY p.createdAt DESC", Project.class)
+                .createQuery("SELECT p FROM Project p WHERE p.owner.id = :owner ORDER BY p.createdAt DESC", Project.class)
                 .setParameter("owner", ownerId)
                 .getResultList();
+    }
+
+    public User getUserReference(Long userId) {
+        return entityManager.getReference(User.class, userId);
     }
 
     public Project findById(Long id) {

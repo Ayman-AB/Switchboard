@@ -4,45 +4,46 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 
-@Entity 
+@Entity
 @Table(name = "users")
 public class User {
-    
-    @Id 
+
+    @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column 
-    private String fullname;
-
-    @Column 
+    @Column(nullable = false, unique = true)
     private String email;
 
-    @Column 
-    private String password_hash;
+    @Column(name = "password_hash", nullable = false)
+    private String passwordHash;
 
-    @Column 
+    @Column(name = "full_name", length = 120)
+    private String fullName;
+
+    @Column(nullable = false, length = 10)
     private String role;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime created_at;
+    private LocalDateTime createdAt;
 
     @PrePersist
     protected void onCreate() {
-        created_at = LocalDateTime.now();
+        createdAt = LocalDateTime.now();
+        if (role == null) {
+            role = "ADMIN";
+        }
     }
-    
 
     public User() {
     }
 
-    public User(Long id, String fullname, String email, String password_hash, String role) {
+    public User(Long id, String fullName, String email, String passwordHash, String role) {
         this.id = id;
-        this.fullname = fullname;
+        this.fullName = fullName;
         this.email = email;
-        this.password_hash = password_hash;
+        this.passwordHash = passwordHash;
         this.role = role;
-        // this.created_at = created_at;
     }
 
     public Long getId() {
@@ -53,12 +54,22 @@ public class User {
         this.id = id;
     }
 
-    public String getFullname() {
-        return fullname;
+    public String getFullName() {
+        return fullName;
     }
 
-    public void setFullname(String fullname) {
-        this.fullname = fullname;
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    @Deprecated
+    public String getFullname() {
+        return fullName;
+    }
+
+    @Deprecated
+    public void setFullname(String fullName) {
+        this.fullName = fullName;
     }
 
     public String getEmail() {
@@ -69,12 +80,22 @@ public class User {
         this.email = email;
     }
 
-    public String getPassword_hash() {
-        return password_hash;
+    public String getPasswordHash() {
+        return passwordHash;
     }
 
-    public void setPassword_hash(String password_hash) {
-        this.password_hash = password_hash;
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    @Deprecated
+    public String getPassword_hash() {
+        return passwordHash;
+    }
+
+    @Deprecated
+    public void setPassword_hash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public String getRole() {
@@ -85,14 +106,12 @@ public class User {
         this.role = role;
     }
 
-    public LocalDateTime getCreated_at() {
-        return created_at;
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
     }
 
-    public void setCreated_at(LocalDateTime created_at) {
-        this.created_at = created_at;
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
     }
- 
-    
 
 }

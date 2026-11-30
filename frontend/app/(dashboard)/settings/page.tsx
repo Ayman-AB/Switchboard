@@ -1,45 +1,62 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Copy, Eye, EyeOff, MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHead } from "@/components/dashboard/page-head";
+import { useDashboard } from "@/components/dashboard/dashboard-provider";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUser } from "@/components/user-provider";
 import { cn } from "@/lib/utils";
-import { slugify } from "@/lib/flags";
+import { slugify, type Environment } from "@/lib/flags";
 
 type Env = {
   id: string;
   name: string;
+  env: Environment;
   description: string;
   apiKey: string;
+  keyPrefix: string;
   created: string;
   lastUsed: string;
   active: boolean;
+  secretAvailable: boolean;
+  persisted: boolean;
 };
 
+type ApiKeyRecord = {
+  id: number;
+  name: string;
+  env?: Environment;
+  environment?: Environment;
+  keyPrefix: string;
+  status: "ACTIVE" | "INACTIVE";
+  createdAt: string;
+  key?: string;
+};
+
+const API_KEYS_URL = "http://localhost:8080/switchboard/api/keys";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 function randomKey(prefix: string) {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   return `sb_${prefix}_${Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("")}`;
 }
-const mask = (k: string) => k.replace(/^(sb_[a-z0-9-]+_).*/, "$1••••••••••••••••");
+const mask = (k: string) => `${k.match(/^(?:sb_[a-z0-9-]+_|sk_live_)/i)?.[0] ?? ""}••••••••••••••••`;
 const prefixOf = (k: string) => k.split("_")[1];
 
-const initialEnvs: Env[] = [
-  { id: "prod", name: "Production", description: "Used by your live application", apiKey: "sb_prod_C8jf39Fh2kLm7pQ4", created: "Nov 2, 2025", lastUsed: "3 minutes ago", active: true },
-  { id: "dev", name: "Development", description: "Used for local and test environments", apiKey: "sb_dev_Qm4tX92LpR7vNa3K", created: "Nov 2, 2025", lastUsed: "2 hours ago", active: false },
-];
+const initialEnvs: Env[] = [];
 
 const sections = ["General", "Environments", "Team access"] as const;
 
 export default function SettingsPage() {
+  const { env: activeEnvironment } = useDashboard();
+  const { authenticatedFetch } = useUser();
   const [section, setSection] = useState<(typeof sections)[number]>("Environments");
   const [envs, setEnvs] = useState(initialEnvs);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
@@ -48,8 +65,52 @@ export default function SettingsPage() {
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [keyToDelete, setKeyToDelete] = useState<Env | null>(null);
+  const [deletingKey, setDeletingKey] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteTyped, setDeleteTyped] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    authenticatedFetch(`${API_KEYS_URL}?environment=${activeEnvironment}`)
+      .then(async (response) => {
+        if (!response.ok) {
+          const body = await response.json().catch(() => null) as { error?: string } | null;
+          throw new Error(body?.error ?? "Could not load API keys");
+        }
+        return (await response.json()) as ApiKeyRecord[];
+      })
+      .then((keys) => {
+        if (cancelled) return;
+        setEnvs(keys.map((key) => {
+          const keyEnv = key.env ?? key.environment ?? activeEnvironment;
+          return {
+            id: `api-${key.id}`,
+            name: key.name,
+            env: keyEnv,
+            description: `${keyEnv.toUpperCase()} API key`,
+            apiKey: key.key ?? key.keyPrefix,
+            keyPrefix: key.keyPrefix,
+            created: new Date(key.createdAt).toLocaleDateString(),
+            lastUsed: "Never",
+            active: key.status === "ACTIVE",
+            secretAvailable: Boolean(key.key),
+            persisted: true,
+          };
+        }));
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          toast.error(error instanceof Error ? error.message : "Couldn't load API keys");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEnvironment, authenticatedFetch]);
 
   async function copyKey(env: Env) {
     try {
@@ -57,6 +118,47 @@ export default function SettingsPage() {
       toast.success(`${env.name} API key copied`);
     } catch {
       toast.error("Couldn't copy the key");
+    }
+  }
+
+  async function changeKeyStatus(env: Env) {
+    const status = env.active ? "INACTIVE" : "ACTIVE";
+    try {
+      const response = await authenticatedFetch(`${API_KEYS_URL}/${env.id.slice(4)}/status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ status }),
+      });
+      if (!response.ok) throw new Error("Could not update API key");
+
+      setEnvs((previous) => previous.map((key) => key.id === env.id ? { ...key, active: status === "ACTIVE" } : key));
+      toast.success(`API key ${status === "ACTIVE" ? "enabled" : "disabled"}`);
+    } catch {
+      toast.error("Couldn't update API key");
+    }
+  }
+
+  async function deleteApiKey() {
+    if (!keyToDelete) return;
+    setDeletingKey(true);
+    try {
+      const response = await authenticatedFetch(`${API_KEYS_URL}/${keyToDelete.id.slice(4)}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("Could not delete API key");
+
+      setEnvs((previous) => previous.filter((key) => key.id !== keyToDelete.id));
+      setVisible((previous) => {
+        const next = { ...previous };
+        delete next[keyToDelete.id];
+        return next;
+      });
+      setKeyToDelete(null);
+      toast.success("API key deleted");
+    } catch {
+      toast.error("Couldn't delete API key");
+    } finally {
+      setDeletingKey(false);
     }
   }
 
@@ -73,15 +175,50 @@ export default function SettingsPage() {
     toast.success("New API key generated");
   }
 
-  function addEnv() {
+  async function addEnv() {
     const slug = slugify(newName);
     if (!slug) return;
-    setEnvs((prev) => [...prev, { id: crypto.randomUUID(), name: newName.trim(), description: newDesc.trim() || "No description", apiKey: randomKey(slug), created: "Just now", lastUsed: "Never", active: false }]);
-    setAdding(false);
-    setNewName("");
-    setNewDesc("");
-    toast.success("Environment added");
+    setCreating(true);
+    try {
+      const response = await authenticatedFetch(API_KEYS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ name: newName.trim(), environment: activeEnvironment }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(body?.error ?? "Could not create API key");
+      }
+
+      const key = (await response.json()) as ApiKeyRecord;
+      const keyEnv = key.env ?? key.environment ?? activeEnvironment;
+      const env: Env = {
+        id: `api-${key.id}`,
+        name: key.name,
+        env: keyEnv,
+        description: newDesc.trim() || "No description",
+        apiKey: key.key ?? "",
+        keyPrefix: key.keyPrefix,
+        created: new Date(key.createdAt).toLocaleDateString(),
+        lastUsed: "Never",
+        active: key.status === "ACTIVE",
+        secretAvailable: Boolean(key.key),
+        persisted: true,
+      };
+      setEnvs((previous) => [...previous, env]);
+      setVisible((previous) => ({ ...previous, [env.id]: true }));
+      setAdding(false);
+      setNewName("");
+      setNewDesc("");
+      toast.success("API key created");
+    } catch {
+      toast.error("Couldn't create API key");
+    } finally {
+      setCreating(false);
+    }
   }
+
+  const selectedEnvs = envs.filter((env) => env.env === activeEnvironment);
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-8 sm:px-8 sm:py-10">
@@ -117,17 +254,17 @@ export default function SettingsPage() {
                   <h2 className="text-xl font-semibold">Environments</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Use separate API keys for development and live traffic.</p>
                 </div>
-                <Button variant="outline" onClick={() => setAdding(true)}><Plus className="size-[18px]" strokeWidth={1.5} /> Add environment</Button>
+                <Button variant="outline" onClick={() => setAdding(true)}><Plus className="size-[18px]" strokeWidth={1.5} /> Add API key</Button>
               </div>
 
-              {envs.map((env) => (
+              {selectedEnvs.map((env) => (
                 <section key={env.id} className="overflow-hidden rounded-2xl border bg-background">
                   <div className="flex items-center gap-4 p-5">
                     <span className={cn("flex size-10 items-center justify-center rounded-xl text-sm font-semibold", env.active ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>
                       {env.name[0].toUpperCase()}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h3 className="flex items-center gap-2 font-semibold">{env.name} {env.active && <StatusBadge tone="success">ACTIVE</StatusBadge>}</h3>
+                      <h3 className="flex items-center gap-2 font-semibold">{env.name} <StatusBadge tone={env.env === "prod" ? "success" : "neutral"}>{env.env.toUpperCase()}</StatusBadge> {env.active && <StatusBadge tone="success">ACTIVE</StatusBadge>}</h3>
                       <p className="text-sm text-muted-foreground">{env.description}</p>
                     </div>
                     <DropdownMenu>
@@ -135,8 +272,18 @@ export default function SettingsPage() {
                         <Button variant="ghost" size="icon" aria-label={`${env.name} options`}><MoreHorizontal className="size-5" strokeWidth={1.5} /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => copyKey(env)}>Copy API key</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setRegen(env)} className="text-destructive focus:text-destructive">Regenerate key</DropdownMenuItem>
+                        {env.persisted ? (
+                          <>
+                            {env.secretAvailable && <DropdownMenuItem onSelect={() => copyKey(env)}>Copy API key</DropdownMenuItem>}
+                            <DropdownMenuItem onSelect={() => changeKeyStatus(env)}>{env.active ? "Disable API key" : "Enable API key"}</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setKeyToDelete(env)} className="text-destructive focus:text-destructive">Delete API key</DropdownMenuItem>
+                          </>
+                        ) : (
+                          <>
+                            <DropdownMenuItem onSelect={() => copyKey(env)}>Copy API key</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setRegen(env)} className="text-destructive focus:text-destructive">Regenerate key</DropdownMenuItem>
+                          </>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -144,17 +291,23 @@ export default function SettingsPage() {
                     <span className="text-xs font-medium text-muted-foreground">API key</span>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <code className="min-w-0 flex-1 truncate rounded-lg border bg-background px-3 py-2.5 font-mono text-sm">
-                        {visible[env.id] ? env.apiKey : mask(env.apiKey)}
+                        {env.secretAvailable
+                          ? visible[env.id] ? env.apiKey : mask(env.apiKey)
+                          : `${env.keyPrefix}••••••••••••`}
                       </code>
-                      <Button variant="outline" onClick={() => setVisible((v) => ({ ...v, [env.id]: !v[env.id] }))}>
-                        {visible[env.id] ? <EyeOff className="size-[18px]" strokeWidth={1.5} /> : <Eye className="size-[18px]" strokeWidth={1.5} />}
-                        {visible[env.id] ? "Hide" : "Show"}
-                      </Button>
-                      <Button variant="outline" onClick={() => copyKey(env)}><Copy className="size-[18px]" strokeWidth={1.5} /> Copy</Button>
+                      {env.secretAvailable && (
+                        <>
+                          <Button variant="outline" onClick={() => setVisible((v) => ({ ...v, [env.id]: !v[env.id] }))}>
+                            {visible[env.id] ? <EyeOff className="size-[18px]" strokeWidth={1.5} /> : <Eye className="size-[18px]" strokeWidth={1.5} />}
+                            {visible[env.id] ? "Hide" : "Show"}
+                          </Button>
+                          <Button variant="outline" onClick={() => copyKey(env)}><Copy className="size-[18px]" strokeWidth={1.5} /> Copy</Button>
+                        </>
+                      )}
                     </div>
                     <p className="mt-3 text-xs text-muted-foreground">Created {env.created} · Last used {env.lastUsed}</p>
                   </div>
-                  {env.active && (
+                  {env.active && !env.persisted && (
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t p-5">
                       <div className="text-sm"><b className="font-medium">Regenerate this key</b><p className="text-muted-foreground">Apps using the current key will stop working.</p></div>
                       <Button variant="destructive" onClick={() => setRegen(env)}>Regenerate</Button>
@@ -186,15 +339,29 @@ export default function SettingsPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Delete API key */}
+      <Dialog open={!!keyToDelete} onOpenChange={(open) => { if (!open && !deletingKey) setKeyToDelete(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete {keyToDelete?.name} API key?</DialogTitle>
+            <DialogDescription>This permanently deletes the key. Apps using it will no longer be able to authenticate.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setKeyToDelete(null)} disabled={deletingKey}>Cancel</Button>
+            <Button variant="destructive" onClick={deleteApiKey} disabled={deletingKey}>{deletingKey ? "Deleting…" : "Delete key"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Add environment */}
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add an environment</DialogTitle><DialogDescription className="sr-only">Name the environment. A new API key is generated for it.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Add an API key</DialogTitle><DialogDescription>Create a key for the currently selected environment.</DialogDescription></DialogHeader>
           <form id="add-env" onSubmit={(e) => { e.preventDefault(); addEnv(); }} className="space-y-4">
-            <div className="space-y-2"><Label htmlFor="env-name">Environment name</Label><Input id="env-name" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Staging" /></div>
-            <div className="space-y-2"><Label htmlFor="env-desc">Description</Label><Input id="env-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="What is it used for?" /><p className="text-xs text-muted-foreground">A new API key is generated automatically.</p></div>
+            <div className="space-y-2"><Label htmlFor="env-name">Key name</Label><Input id="env-name" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Web app" /></div>
+            <div className="space-y-2"><Label htmlFor="env-desc">Description</Label><Input id="env-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="What is it used for?" /><p className="text-xs text-muted-foreground">Environment: {activeEnvironment === "prod" ? "Production" : "Development"}</p></div>
           </form>
-          <DialogFooter><Button variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" form="add-env" disabled={!slugify(newName)}>Add environment</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" form="add-env" disabled={!slugify(newName) || creating}>{creating ? "Creating…" : "Create API key"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
