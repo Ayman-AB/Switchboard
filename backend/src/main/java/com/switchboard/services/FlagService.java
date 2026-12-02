@@ -181,7 +181,8 @@ public class FlagService {
         FlagConfig dev = newConfig(flag, "DEV", user);
         newConfig(flag, "PROD", user);
 
-        flagDAO.addHistory(p, flag, k, null, userId, "CREATED", null, "OFF");
+        flagDAO.addHistory(p, flag, k, "dev", userId, "CREATED", null, "OFF");
+        flagDAO.addHistory(p, flag, k, "prod", userId, "CREATED", null, "OFF");
         return toDTO(flag, dev);
     }
 
@@ -198,7 +199,7 @@ public class FlagService {
         f.setDescription(description == null || description.trim().isEmpty() ? null : description.trim());
         f.setVersion(f.getVersion() + 1);
 
-        flagDAO.addHistory(p, f, f.getKey(), null, userId, "UPDATED", before, n);
+        flagDAO.addHistory(p, f, f.getKey(), e.toLowerCase(), userId, "UPDATED", before, n);
         return toDTO(f, flagDAO.findConfig(f.getId(), e));
     }
 
@@ -251,7 +252,7 @@ public class FlagService {
 
         c.setVersion(c.getVersion() + 1);
         c.setUpdatedBy(user);
-        flagDAO.addHistory(p, f, f.getKey(), e, userId, action, before, s);
+        flagDAO.addHistory(p, f, f.getKey(), e.toLowerCase(), userId, action, before, s);
         return toDTO(f, c);
     }
 
@@ -259,7 +260,8 @@ public class FlagService {
     public void delete(Long userId, Long projectId, String key) {
         Project p = ownedProject(userId, projectId);
         Flag f = ownedFlag(p, key);
-        flagDAO.addHistory(p, null, f.getKey(), null, userId, "DELETED", f.getName(), null);
+        flagDAO.addHistory(p, null, f.getKey(), "dev", userId, "DELETED", f.getName(), null);
+        flagDAO.addHistory(p, null, f.getKey(), "prod", userId, "DELETED", f.getName(), null);
         flagDAO.deleteFlag(f);
     }
 
