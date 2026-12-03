@@ -6,6 +6,7 @@ import { ChevronDown, Flag, FolderKanban, History, Home, LogOut, Settings } from
 import { Logo } from "@/components/logo";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useUser } from "@/components/user-provider";
+import { displayName, initialsOf } from "@/lib/user";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -43,7 +44,7 @@ function NavGroup({ items }: { items: typeof workspace }) {
 
 export function SidebarNav() {
   const router = useRouter();
-  const { logout } = useUser();
+  const { user, logout } = useUser();
 
   async function handleLogout() {
     try {
@@ -67,12 +68,10 @@ export function SidebarNav() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-muted">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                AM
-              </span>
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{initialsOf(user)}</span>
               <span className="min-w-0 flex-1 text-sm leading-tight">
-                <b className="block truncate font-medium">Alex Morgan</b>
-                <small className="block truncate text-xs text-muted-foreground">alex@northstar.io</small>
+                <b className="block truncate font-medium">{displayName(user)}</b>
+                <small className="block truncate text-xs text-muted-foreground">{user?.email ?? ""}</small>
               </span>
               <ChevronDown className="size-4 text-muted-foreground" strokeWidth={1.5} />
             </button>

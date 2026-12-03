@@ -8,9 +8,15 @@ import { Menu, Search } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
 import { useDashboard } from "@/components/dashboard/dashboard-provider";
+import { useUser } from "@/components/user-provider";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { apiFetch } from "@/lib/api";
+import { displayName, initialsOf } from "@/lib/user";
 import { cn } from "@/lib/utils";
+
+const PROJECT_ID_KEY = "switchboard.projectId";
+const PROJECT_NAME_KEY = "switchboard.projectName";
 
 const labels: Record<string, string> = { projects: "Projects", flags: "Flags", history: "History", settings: "Settings" };
 const humanize = (key: string) => {
@@ -21,7 +27,41 @@ const humanize = (key: string) => {
 function Breadcrumb() {
   const pathname = usePathname();
   const [root, key] = (pathname ?? "").split("/").filter(Boolean);
-  const crumbs: { label: string; href?: string }[] = [{ label: "Northstar", href: "/projects" }];
+  const [projectName, setProjectName] = useState<string | null>(null);
+
+  // Nom du projet actif : lu dans le navigateur, sinon demandé au serveur.
+  useEffect(() => {
+    async function read() {
+      const id = localStorage.getItem(PROJECT_ID_KEY);
+      if (!id) {
+        setProjectName(null);
+        return;
+      }
+      const cached = localStorage.getItem(PROJECT_NAME_KEY);
+      if (cached) {
+        setProjectName(cached);
+        return;
+      }
+      try {
+        const res = await apiFetch("/projects");
+        if (res.ok) {
+          const list: { id: number; name: string }[] = await res.json();
+          const project = list.find((p) => String(p.id) === id);
+          if (project) {
+            localStorage.setItem(PROJECT_NAME_KEY, project.name);
+            setProjectName(project.name);
+          }
+        }
+      } catch {
+        // pas grave : on affichera "No project"
+      }
+    }
+    read();
+    window.addEventListener("switchboard:project", read);
+    return () => window.removeEventListener("switchboard:project", read);
+  }, [pathname]);
+
+  const crumbs: { label: string; href?: string }[] = [{ label: projectName ?? "No project", href: "/projects" }];
   if (key) {
     crumbs.push({ label: labels[root] ?? humanize(root), href: `/${root}` }, { label: humanize(key) });
   } else {
@@ -50,6 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const { env, setEnv } = useDashboard();
+  const { user } = useUser();
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
@@ -116,10 +157,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <ThemeToggle />
           <button
-            title="Alex Morgan"
+            title={displayName(user)}
             className="hidden size-9 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary sm:flex"
           >
-            AM
+            {initialsOf(user)}
           </button>
         </header>
         {children}

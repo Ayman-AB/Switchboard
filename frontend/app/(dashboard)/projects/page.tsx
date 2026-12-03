@@ -93,6 +93,8 @@ export default function ProjectsPage() {
     const res = await apiFetch(`/projects/${p.id}/select`, { method: "POST" });
     if (res.ok) {
       localStorage.setItem(SELECTED_KEY, String(p.id));
+      localStorage.setItem("switchboard.projectName", p.name);
+      window.dispatchEvent(new Event("switchboard:project"));
       setSelectedId(p.id);
       toast.success(`${p.name} is now the active project`);
     } else {
@@ -106,6 +108,8 @@ export default function ProjectsPage() {
     if (res.ok) {
       if (selectedId === toDelete.id) {
         localStorage.removeItem(SELECTED_KEY);
+        localStorage.removeItem("switchboard.projectName");
+        window.dispatchEvent(new Event("switchboard:project"));
         setSelectedId(null);
       }
       toast.success("Project deleted");
