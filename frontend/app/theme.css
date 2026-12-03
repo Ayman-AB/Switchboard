@@ -1,0 +1,90 @@
+/* Palette "Bleu nuit & cyan".
+   Elle remplace les couleurs de globals.css.
+   Pour revenir à l'ancienne palette : retirer l'import de ce fichier dans layout.tsx. */
+
+:root {
+  --background: #f2f6fb;
+  --foreground: #0b1b33;
+  --card: #ffffff;
+  --card-foreground: #0b1b33;
+  --popover: #ffffff;
+  --popover-foreground: #0b1b33;
+  --primary: #0e7490;
+  --primary-hover: #155e75;
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #0b1b33;
+  --muted: #e8eef6;
+  --muted-foreground: #52637a;
+  --accent: #d9f1f7;
+  --accent-foreground: #0e5a70;
+  --destructive: #b42318;
+  --border: #d0dae8;
+  --input: #d0dae8;
+  --ring: #0e7490;
+  --success: #15803d;
+  --success-foreground: #dcfce7;
+  --warning: #a16207;
+  --warning-foreground: #fef3c7;
+  --paper-deep: #e4ecf6;
+}
+
+.dark {
+  --background: #060d1b;
+  --foreground: #e6edf7;
+  --card: #0c1830;
+  --card-foreground: #e6edf7;
+  --popover: #0c1830;
+  --popover-foreground: #e6edf7;
+  --primary: #22d3ee;
+  --primary-hover: #06b6d4;
+  --primary-foreground: #04121f;
+  --secondary: #0c1830;
+  --secondary-foreground: #e6edf7;
+  --muted: #0a1426;
+  --muted-foreground: #93a4bd;
+  --accent: #0d2a3c;
+  --accent-foreground: #67e8f9;
+  --destructive: #f87171;
+  --border: #1b2a45;
+  --input: #1b2a45;
+  --ring: #22d3ee;
+  --success: #5fd49a;
+  --success-foreground: #0a2a1a;
+  --warning: #f0c45a;
+  --warning-foreground: #33270a;
+  --paper-deep: #091324;
+}
+
+/* Page d'accueil : couleurs qui étaient écrites en dur */
+.logo-mark { color: var(--primary-foreground); }
+
+.problem-section,
+.code-section { background: #081426; color: #e6edf7; }
+.problem-section .eyebrow { color: #22d3ee; }
+.problem-section > p,
+.code-intro p,
+.switch-moment { color: #9fb2cc; }
+.switch-moment svg { color: #22d3ee; }
+
+.experience-window { border-color: #243756; background: #f2f6fb; color: #0b1b33; }
+.window-bar { border-bottom-color: #d0dae8; background: #e4ecf6; }
+.window-bar > span { background: #9db0c8; }
+.window-bar b,
+.demo-tag { color: #5a6b82; }
+.checkout-lines i { border-color: #cdd8e6; background: #ffffff; }
+.checkout-demo > button { background: #0b1b33; color: #e6edf7; }
+.maintenance-mark { border-color: #b7c5d9; }
+.maintenance-demo p { color: #52637a; }
+.maintenance-demo small { color: #b42318; }
+
+.hero-code { border-color: #1f3354; background: #050b17; }
+.hero-code pre { color: #e6edf7; }
+.code-muted { color: #6b7f9c; }
+.code-warm { color: #7dd3fc; }
+.code-string { color: #5eead4; }
+
+.cta { color: #ffffff; }
+.cta p { color: #d5f3fa; }
+.dark .cta { color: #04121f; }
+.dark .cta p { color: #0b3a4a; }

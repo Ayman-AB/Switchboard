@@ -50,8 +50,8 @@ public class FlagService {
         if (env == null) {
             throw new FlagException(400, "Environment is required (dev or prod)");
         }
-        String e = env.trim().toUpperCase();
-        if (!e.equals("DEV") && !e.equals("PROD")) {
+        String e = env.trim().toLowerCase();
+        if (!e.equals("dev") && !e.equals("prod")) {
             throw new FlagException(400, "Environment must be dev or prod");
         }
         return e;
@@ -178,8 +178,8 @@ public class FlagService {
         flag.setCreatedBy(user);
         flagDAO.createFlag(flag);
 
-        FlagConfig dev = newConfig(flag, "DEV", user);
-        newConfig(flag, "PROD", user);
+        FlagConfig dev = newConfig(flag, "dev", user);
+        newConfig(flag, "prod", user);
 
         flagDAO.addHistory(p, flag, k, "dev", userId, "CREATED", null, "OFF");
         flagDAO.addHistory(p, flag, k, "prod", userId, "CREATED", null, "OFF");

@@ -3,6 +3,7 @@ import { UserProvider } from "@/components/user-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
+import "./theme.css";
 
 export const metadata: Metadata = {
   title: "Switchboard",

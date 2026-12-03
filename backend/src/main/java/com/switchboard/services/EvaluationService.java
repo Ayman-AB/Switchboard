@@ -44,6 +44,10 @@ public class EvaluationService {
             return new EvaluateResponse(null, "Flag not found");
         }
         if (!Boolean.TRUE.equals(config.getEnabled())) {
+            String maintenance = config.getMaintenanceMessage();
+            if (maintenance != null && !maintenance.isBlank()) {
+                return new EvaluateResponse("MAINTENANCE", maintenance);
+            }
             return new EvaluateResponse("OFF", "Flag is disabled");
         }
 
@@ -58,6 +62,9 @@ public class EvaluationService {
             }
         }
 
+        if (evaluateDao.findRules(config.getId()).isEmpty()) {
+            return new EvaluateResponse("ON", "Flag is enabled");
+        }
         return new EvaluateResponse("OFF", "No rule matched");
     }
 
