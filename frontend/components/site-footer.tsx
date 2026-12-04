@@ -16,20 +16,21 @@ export function SiteFooter() {
         <div>
           <b>Product</b>
           <Link href="/projects">Dashboard</Link>
+          <Link href="/history">History</Link>
           <Link href="/demo">Client demo</Link>
         </div>
         <div>
           <b>Resources</b>
           <Link href="/docs">Documentation</Link>
-          <button type="button">Status</button>
+          <Link href="/maintenance">Maintenance page</Link>
         </div>
         <div>
-          <b>Company</b>
-          <button type="button">Security</button>
-          <button type="button">Contact</button>
+          <b>Account</b>
+          <Link href="/login">Log in</Link>
+          <Link href="/register">Create an account</Link>
         </div>
       </div>
-      <span className="copyright">© 2025 Switchboard, Inc.</span>
+      <span className="copyright">© {new Date().getFullYear()} Switchboard</span>
     </footer>
   );
 }

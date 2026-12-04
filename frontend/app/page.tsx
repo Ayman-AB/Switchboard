@@ -1,4 +1,4 @@
-import { ArrowRight, Settings } from "lucide-react";
+import { ArrowRight, Flag, FolderKanban, History, KeyRound, Settings, Wrench, Zap } from "lucide-react";
 import Link from "next/link";
 import { CopyCodeButton } from "@/components/copy-code-button";
 import { PublicHeader } from "@/components/public-header";
@@ -6,22 +6,34 @@ import { SiteFooter } from "@/components/site-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-//hhhhhhhhhhhhhhhhhhhhhhh
-const evaluateSnippet = `// Ask Switchboard what this user should see
-const result = await switchboard.evaluate({
-  flag: "new-checkout",
-  user: {
-    id: "usr_1098",
-    country: "US"
-  }
-})
+import "./globals.css";
 
-// → { variant: "on", reason: "rollout" }`;
+const evaluateSnippet = `// Ask Switchboard what this user should see
+const res = await fetch(API + "/evaluate", {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer " + KEY,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({ flag: "new-checkout", user: { country: "US" } })
+});
+const { variant, message } = await res.json();
+
+// → { variant: "ON", message: "Flag is enabled" }`;
+
+const features = [
+  [FolderKanban, "Projects and environments", "Group flags by application. Every project comes with its own Dev and Prod environments."],
+  [Flag, "Flags per environment", "Create, edit and delete flags. ON, OFF or MAINTENANCE is set separately in Dev and in Prod."],
+  [Wrench, "Maintenance mode", "Disable a feature with a custom message and a return time, and show a clear maintenance page."],
+  [History, "Change history", "See who created, enabled, disabled or deleted a flag, and when it happened."],
+  [KeyRound, "API keys", "One key per environment. A key is shown once and stored hashed on the server."],
+  [Zap, "Evaluate API", "One POST call returns ON, OFF or MAINTENANCE, together with a message for your users."],
+] as const;
 
 const steps = [
-  ["01", "Create a flag", "Name the feature and choose a safe fallback experience."],
-  ["02", "Connect your app", "Add one API key and a small evaluate call to your code."],
-  ["03", "Control it live", "Turn it on, roll it out gradually, or pause it instantly."],
+  ["01", "Create a project", "Dev and Prod environments are created for you automatically."],
+  ["02", "Create a flag", "It starts OFF. Turn it ON, or set a maintenance message, in each environment."],
+  ["03", "Connect your app", "Create an API key, then call POST /evaluate from your code."],
 ] as const;
 
 export default function HomePage() {
@@ -34,7 +46,10 @@ export default function HomePage() {
           <h1>
             Control what ships. <em>Instantly.</em>
           </h1>
-          <p>One decisive control plane for every feature, rollout, and fallback in your product.</p>
+          <p>
+            Turn features on, off, or into maintenance in each environment, and change them live without redeploying
+            your app.
+          </p>
           <div className="hero-actions">
             <Button size="lg" asChild>
               <Link href="/projects">
@@ -45,6 +60,11 @@ export default function HomePage() {
             <Button variant="link" asChild>
               <Link href="/docs">Read the documentation</Link>
             </Button>
+          </div>
+          <div className="hero-stats">
+            <span>Dev and Prod environments</span>
+            <span>ON · OFF · Maintenance</span>
+            <span>History of every change</span>
           </div>
           <div className="product-preview">
             <div className="preview-top">
@@ -59,7 +79,7 @@ export default function HomePage() {
                 <small>Updated payment experience</small>
               </div>
               <Badge variant="success">ON</Badge>
-              <span className="preview-percent">25% rollout</span>
+              <span className="preview-percent">Live in Production</span>
               <Switch defaultChecked aria-label="New checkout" />
             </div>
             <div className="preview-row">
@@ -68,7 +88,7 @@ export default function HomePage() {
                 <small>Live delivery map</small>
               </div>
               <Badge>OFF</Badge>
-              <span className="preview-percent">0% rollout</span>
+              <span className="preview-percent">Not live</span>
               <Switch aria-label="Order tracking" />
             </div>
             <div className="preview-row">
@@ -77,9 +97,26 @@ export default function HomePage() {
                 <small>Scheduled maintenance</small>
               </div>
               <Badge variant="warning">MAINTENANCE</Badge>
-              <span className="preview-percent">All users</span>
+              <span className="preview-percent">Custom message shown</span>
               <Switch aria-label="Checkout" />
             </div>
+          </div>
+        </section>
+
+        <section className="features-section">
+          <div className="eyebrow">What you get</div>
+          <h2>Everything you need to ship safely</h2>
+          <p>Create flags, pick an environment, flip a switch. Switchboard keeps feature control simple.</p>
+          <div className="feature-grid">
+            {features.map(([Icon, title, text]) => (
+              <div className="feature-card" key={title}>
+                <div className="feature-icon">
+                  <Icon size={22} strokeWidth={1.5} />
+                </div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -87,8 +124,8 @@ export default function HomePage() {
           <div className="eyebrow">Built for the moment things change</div>
           <h2>One switch. Two experiences. Zero redeploys.</h2>
           <p>
-            Move every user from checkout to a clear maintenance experience in seconds—then bring them
-            back when you are ready.
+            Move every user from checkout to a clear maintenance experience in seconds, then bring them back when you
+            are ready.
           </p>
           <div className="experience-comparison">
             <div className="experience-window">
@@ -96,7 +133,7 @@ export default function HomePage() {
                 <span />
                 <span />
                 <span />
-                <b>northstar.com/checkout</b>
+                <b>yourshop.com/checkout</b>
               </div>
               <div className="checkout-demo">
                 <span className="demo-tag">NORMAL EXPERIENCE</span>
@@ -122,15 +159,15 @@ export default function HomePage() {
                 <span />
                 <span />
                 <span />
-                <b>northstar.com/checkout</b>
+                <b>yourshop.com/checkout</b>
               </div>
               <div className="maintenance-demo">
-                <span className="demo-tag">SAFE FALLBACK</span>
+                <span className="demo-tag">MAINTENANCE MODE</span>
                 <div className="maintenance-mark">
                   <Settings size={32} strokeWidth={1.5} />
                 </div>
                 <h3>We&apos;ll be right back.</h3>
-                <p>Checkout is undergoing scheduled maintenance. No action is needed.</p>
+                <p>Your own message appears here, written from the dashboard.</p>
                 <small>Expected back at 11:30 PM</small>
               </div>
             </div>
@@ -160,8 +197,8 @@ export default function HomePage() {
               Switchboard answers.
             </h2>
             <p>
-              Evaluate any flag with user context. Get a stable decision in milliseconds, with a safe
-              fallback built in.
+              Call POST /evaluate with your API key and the flag name. You get ON, OFF or MAINTENANCE, plus a message,
+              so your app always has a safe fallback.
             </p>
             <Button variant="outline" size="lg" className="h-[52px]" asChild>
               <Link href="/docs">
@@ -177,18 +214,11 @@ export default function HomePage() {
             </div>
             <pre>
               <code>
-                <span className="code-muted">{"// Ask Switchboard what this user should see"}</span>
-                {"\n"}
-                <span className="code-warm">const</span> result = <span className="code-warm">await</span>{" "}
-                switchboard.evaluate({"{"}
-                {"\n  "}flag: <span className="code-string">&quot;new-checkout&quot;</span>,{"\n  "}user:{" "}
-                {"{"}
-                {"\n    "}id: <span className="code-string">&quot;usr_1098&quot;</span>,{"\n    "}country:{" "}
-                <span className="code-string">&quot;US&quot;</span>
-                {"\n  }"}
-                {"\n}"}{")"}
-                {"\n\n"}
-                <span className="code-muted">{'// → { variant: "on", reason: "rollout" }'}</span>
+                {evaluateSnippet.split("\n").map((line, i) => (
+                  <span key={i} className={line.trim().startsWith("//") ? "code-muted" : undefined}>
+                    {line + "\n"}
+                  </span>
+                ))}
               </code>
             </pre>
           </div>
