@@ -44,6 +44,12 @@ public class ProjectDAO {
 
     public void delete(Project project) {
         // environnements, flags, etc. : supprimes par ON DELETE CASCADE (base de donnees)
+        Long id = project.getId();
+        entityManager.createQuery("DELETE FROM FlagHistory h WHERE h.project.id = :id").setParameter("id", id).executeUpdate();
+        entityManager.createQuery("DELETE FROM FlagRule r WHERE r.flagConfig.id IN (SELECT c.id FROM FlagConfig c WHERE c.flag.id IN (SELECT f.id FROM Flag f WHERE f.project.id = :id))").setParameter("id", id).executeUpdate();
+        entityManager.createQuery("DELETE FROM FlagConfig c WHERE c.flag.id IN (SELECT f.id FROM Flag f WHERE f.project.id = :id)").setParameter("id", id).executeUpdate();
+        entityManager.createQuery("DELETE FROM Flag f WHERE f.project.id = :id").setParameter("id", id).executeUpdate();
+        entityManager.createQuery("DELETE FROM ApiKey k WHERE k.project.id = :id").setParameter("id", id).executeUpdate();
         entityManager.remove(project);
     }
 

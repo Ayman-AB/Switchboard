@@ -35,7 +35,7 @@ public class ApiKeys {
     }
 
     @Transactional
-    public CreatedKey create(String name, Long userId, ApiKey.Environment environment) {
+    public CreatedKey create(String name, Long userId, ApiKey.Environment environment, Long projectId) {
         String secret = generateKey(environment);
         ApiKey apiKey = new ApiKey();
         apiKey.setName(name);
@@ -44,12 +44,12 @@ public class ApiKeys {
         apiKey.setStatus(ApiKey.Status.ACTIVE);
         apiKey.setEnvironment(environment);
 
-        return new CreatedKey(apiKeyDAO.create(apiKey, userId), secret);
+        return new CreatedKey(apiKeyDAO.create(apiKey, userId, projectId), secret);
     }
 
     @Transactional
-    public List<ApiKey> list(Long userId, ApiKey.Environment environment) {
-        return apiKeyDAO.findByUserIdAndEnvironment(userId, environment);
+    public List<ApiKey> list(Long userId, ApiKey.Environment environment, Long projectId) {
+        return apiKeyDAO.findByUserIdAndEnvironment(userId, environment, projectId);
     }
 
     @Transactional

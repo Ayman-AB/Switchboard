@@ -31,9 +31,20 @@ public class ApiKeyController {
     @Inject
     private ApiKeys apiKeys;
 
+    /** Projet vise : ?projectId= sinon projet choisi en session (Apply). */
+    private Long resolveProjectId(HttpServletRequest request, Long projectId) {
+        if (projectId != null) {
+            return projectId;
+        }
+        HttpSession session = request.getSession(false);
+        Object value = session == null ? null : session.getAttribute("projectid");
+        return value instanceof Number number ? number.longValue() : null;
+    }
+
     @GET
     public Response list(
             @QueryParam("environment") String environment,
+            @QueryParam("projectId") Long projectId,
             @Context HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         Object sessionUserId = session == null ? null : session.getAttribute("userid");
@@ -55,7 +66,7 @@ public class ApiKeyController {
                     .build();
         }
 
-        List<Map<String, Object>> keys = apiKeys.list(userId, selectedEnvironment).stream()
+        List<Map<String, Object>> keys = apiKeys.list(userId, selectedEnvironment, resolveProjectId(request, projectId)).stream()
                 .map(key -> Map.<String, Object>of(
                         "id", key.getId(),
                         "name", key.getName(),
@@ -77,6 +88,7 @@ public class ApiKeyController {
     public Response create(
             @FormParam("name") String name,
             @FormParam("environment") String environment,
+            @QueryParam("projectId") Long projectId,
             @Context HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         Object sessionUserId = session == null ? null : session.getAttribute("userid");
@@ -105,7 +117,20 @@ public class ApiKeyController {
                     .build();
         }
 
-        ApiKeys.CreatedKey createdKey = apiKeys.create(name, userId, keyEnvironment);
+        Long targetProject = resolveProjectId(request, projectId);
+        if (targetProject == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "No active project"))
+                    .build();
+        }
+        ApiKeys.CreatedKey createdKey;
+        try {
+            createdKey = apiKeys.create(name, userId, keyEnvironment, targetProject);
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.NOT_FOUND)
+                    .entity(Map.of("error", "Project not found"))
+                    .build();
+        }
         return Response.status(Response.Status.CREATED)
                 .entity(Map.of(
                         "id", createdKey.apiKey().getId(),

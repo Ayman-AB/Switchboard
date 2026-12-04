@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUser } from "@/components/user-provider";
+import { DeleteProjectDialog } from "@/components/dashboard/delete-project-dialog";
 import { cn } from "@/lib/utils";
 import { slugify, type Environment } from "@/lib/flags";
 
@@ -74,7 +75,7 @@ export default function SettingsPage() {
   useEffect(() => {
     let cancelled = false;
 
-    authenticatedFetch(`${API_KEYS_URL}?environment=${activeEnvironment}`)
+    authenticatedFetch(`${API_KEYS_URL}?environment=${activeEnvironment}${localStorage.getItem("switchboard.projectId") ? "&projectId=" + localStorage.getItem("switchboard.projectId") : ""}`)
       .then(async (response) => {
         if (!response.ok) {
           const body = await response.json().catch(() => null) as { error?: string } | null;
@@ -180,7 +181,7 @@ export default function SettingsPage() {
     if (!slug) return;
     setCreating(true);
     try {
-      const response = await authenticatedFetch(API_KEYS_URL, {
+      const response = await authenticatedFetch(`${API_KEYS_URL}${localStorage.getItem("switchboard.projectId") ? "?projectId=" + localStorage.getItem("switchboard.projectId") : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ name: newName.trim(), environment: activeEnvironment }),
@@ -366,16 +367,7 @@ export default function SettingsPage() {
       </Dialog>
 
       {/* Delete project */}
-      <Dialog open={deleting} onOpenChange={(o) => { setDeleting(o); if (!o) setDeleteTyped(""); }}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Delete Northstar?</DialogTitle><DialogDescription>This permanently deletes the project, its flags, environments and API keys. This can&apos;t be undone.</DialogDescription></DialogHeader>
-          <div className="space-y-2"><Label htmlFor="del-confirm">Type &quot;Northstar&quot; to continue</Label><Input id="del-confirm" value={deleteTyped} onChange={(e) => setDeleteTyped(e.target.value)} autoComplete="off" /></div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleting(false)}>Cancel</Button>
-            <Button variant="destructive" disabled={deleteTyped !== "Northstar"} onClick={() => { setDeleting(false); setDeleteTyped(""); toast.success("Project deleted (demo only)"); }}>Delete project</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteProjectDialog open={deleting} onOpenChange={setDeleting} />
     </div>
   );
 }

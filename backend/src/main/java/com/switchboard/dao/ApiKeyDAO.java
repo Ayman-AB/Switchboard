@@ -16,24 +16,11 @@ public class ApiKeyDAO {
     @PersistenceContext(unitName = "default")
     private EntityManager entityManager;
 
-    public ApiKey create(ApiKey apiKey, Long userId) {
+    public ApiKey create(ApiKey apiKey, Long userId, Long projectId) {
         User owner = entityManager.getReference(User.class, userId);
-        List<Project> projects = entityManager.createQuery(
-                        "SELECT p FROM Project p WHERE p.owner.id = :ownerId ORDER BY p.id",
-                        Project.class)
-                .setParameter("ownerId", userId)
-                .setMaxResults(1)
-                .getResultList();
-
-        Project project;
-        if (projects.isEmpty()) {
-            project = new Project();
-            project.setOwner(owner);
-            project.setName("Default project");
-            project.setDescription("Automatically created project");
-            entityManager.persist(project);
-        } else {
-            project = projects.get(0);
+        Project project = entityManager.find(Project.class, projectId);
+        if (project == null || !project.getOwner().getId().equals(userId)) {
+            throw new IllegalArgumentException("Project not found");
         }
 
         apiKey.setProject(project);
@@ -42,14 +29,18 @@ public class ApiKeyDAO {
         return apiKey;
     }
 
-    public List<ApiKey> findByUserIdAndEnvironment(Long userId, ApiKey.Environment environment) {
+    public List<ApiKey> findByUserIdAndEnvironment(Long userId, ApiKey.Environment environment, Long projectId) {
+        if (projectId == null) {
+            return List.of();
+        }
         return entityManager.createQuery(
                         "SELECT k FROM ApiKey k "
-                                + "WHERE k.createdBy.id = :userId AND k.env = :environment "
+                                + "WHERE k.createdBy.id = :userId AND k.env = :environment AND k.project.id = :projectId "
                                 + "ORDER BY k.createdAt DESC",
                         ApiKey.class)
                 .setParameter("userId", userId)
                 .setParameter("environment", environment.name().toLowerCase(java.util.Locale.ROOT))
+                .setParameter("projectId", projectId)
                 .getResultList();
     }
 
