@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import "./globals.css";
+import "./landing.css";
 
 const evaluateSnippet = `// Ask Switchboard what this user should see
 const res = await fetch(API + "/evaluate", {

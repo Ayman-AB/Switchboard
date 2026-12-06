@@ -26,8 +26,10 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { parseServerDate, slugify, type Flag } from "@/lib/flags";
+import { cn } from "@/lib/utils";
 
 const tone = { ON: "success", MAINTENANCE: "warning", OFF: "neutral" } as const;
+const DEFAULT_MAINTENANCE_MESSAGE = "We're making a few improvements. Please try again shortly.";
 
 export default function FlagsPage() {
   const { env, flags, loading, hasProject, setFlagStatus, addFlag, updateFlag, deleteFlag } = useDashboard();
@@ -38,6 +40,8 @@ export default function FlagsPage() {
   // désactivation
   const [turnOff, setTurnOff] = useState<Flag | null>(null);
   const [understood, setUnderstood] = useState(false);
+  const [showMaintenance, setShowMaintenance] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState(DEFAULT_MAINTENANCE_MESSAGE);
 
   // création
   const [creating, setCreating] = useState(false);
@@ -73,14 +77,31 @@ export default function FlagsPage() {
     setUnderstood(false);
   }
 
+  function requestTurnOff(flag: Flag) {
+    setTurnOff(flag);
+    setUnderstood(false);
+    setShowMaintenance(false);
+    setMaintenanceMessage(flag.maintenanceMessage || DEFAULT_MAINTENANCE_MESSAGE);
+  }
+
   async function confirmTurnOff() {
     if (!turnOff || busy) return;
+    if (showMaintenance && !maintenanceMessage.trim()) {
+      toast.error("Write a maintenance message first");
+      return;
+    }
     setBusy(true);
-    const r = await setFlagStatus(turnOff.key, "OFF");
+    const r = await setFlagStatus(
+      turnOff.key,
+      showMaintenance ? "MAINTENANCE" : "OFF",
+      showMaintenance
+        ? { message: maintenanceMessage.trim() }
+        : undefined
+    );
     setBusy(false);
     if (r.ok) {
       closeTurnOff();
-      toast.success("Flag turned off");
+      toast.success(showMaintenance ? "Maintenance page enabled" : "Flag turned off");
     } else {
       toast.error(r.message ?? "Could not change the status");
     }
@@ -230,7 +251,7 @@ export default function FlagsPage() {
                       <Switch
                         aria-label={`Toggle ${flag.name}`}
                         checked={flag.status === "ON"}
-                        onCheckedChange={(value) => (value ? turnOn(flag) : setTurnOff(flag))}
+                        onCheckedChange={(value) => (value ? turnOn(flag) : requestTurnOff(flag))}
                       />
                       <b className="w-8 text-xs font-semibold text-muted-foreground">{flag.status === "ON" ? "ON" : "OFF"}</b>
                       <DropdownMenu modal={false}>
@@ -281,22 +302,64 @@ export default function FlagsPage() {
 
       {/* Turn off confirmation */}
       <Dialog open={!!turnOff} onOpenChange={(open) => !open && closeTurnOff()}>
-        <DialogContent>
+        <DialogContent className="gap-5">
           <DialogHeader>
             <DialogTitle>Turn off “{turnOff?.name}”?</DialogTitle>
-            <DialogDescription className="sr-only">Confirm turning this flag off.</DialogDescription>
+            <DialogDescription>
+              Choose what users should see in {envName}.
+            </DialogDescription>
           </DialogHeader>
-          <div className="flex gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm">
+          <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
             <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-500 text-xs font-bold text-white">!</span>
-            <p>Users will immediately receive the configured fallback experience. This change affects {envName}.</p>
+            <p className="leading-5">This change takes effect immediately and may affect live users.</p>
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <Checkbox checked={understood} onCheckedChange={(v) => setUnderstood(v === true)} />
-            I understand this affects live users
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-muted/30 p-3.5 text-sm">
+            <Checkbox
+              checked={understood}
+              onCheckedChange={(v) => setUnderstood(v === true)}
+              className="mt-0.5"
+            />
+            <span>I understand this affects users in {envName}.</span>
           </label>
+          <div className={cn(
+            "rounded-xl border p-4 transition-colors",
+            showMaintenance && "border-primary/50 bg-primary/5"
+          )}>
+            <label className="flex cursor-pointer items-start gap-3">
+              <Checkbox checked={showMaintenance} onCheckedChange={(v) => setShowMaintenance(v === true)} />
+              <span className="space-y-1">
+                <span className="block text-sm font-medium">Show a maintenance page instead</span>
+                <span className="block text-sm text-muted-foreground">
+                  Display your message instead of the default experience.
+                </span>
+              </span>
+            </label>
+            {showMaintenance && (
+              <div className="mt-4 space-y-2 pl-7">
+                <Label htmlFor="turn-off-maintenance-message">Maintenance message</Label>
+                <Textarea
+                  id="turn-off-maintenance-message"
+                  className="min-h-28 resize-y border-2 border-input bg-background px-3 py-3 text-sm"
+                  value={maintenanceMessage}
+                  placeholder="Explain what is temporarily unavailable."
+                  maxLength={1000}
+                  onChange={(e) => setMaintenanceMessage(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  This message will be shown to users in {envName}.
+                </p>
+              </div>
+            )}
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={closeTurnOff}>Cancel</Button>
-            <Button variant="destructive" disabled={!understood || busy} onClick={confirmTurnOff}>Turn flag off</Button>
+            <Button
+              variant={showMaintenance ? "default" : "destructive"}
+              disabled={!understood || busy || (showMaintenance && !maintenanceMessage.trim())}
+              onClick={confirmTurnOff}
+            >
+              {showMaintenance ? "Show maintenance page" : "Turn flag off"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

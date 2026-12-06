@@ -1,19 +1,4 @@
-/* Design de la page d'accueil (importé par app/page.tsx) */
-
-.hero { position: relative; isolation: isolate; }
-.hero::before {
-  content: "";
-  position: absolute;
-  inset: -90px 0 auto 0;
-  height: 620px;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 60% 70% at 50% 0%,
-    color-mix(in srgb, var(--primary) 24%, transparent),
-    transparent 72%
-  );
-}
+/* Landing-page styles for the added feature overview. */
 
 .hero-stats {
   display: flex;
