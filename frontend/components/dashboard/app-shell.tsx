@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 const PROJECT_ID_KEY = "switchboard.projectId";
 const PROJECT_NAME_KEY = "switchboard.projectName";
 
-const labels: Record<string, string> = { projects: "Projects", flags: "Flags", history: "History", settings: "Settings" };
+const labels: Record<string, string> = { projects: "Projects", flags: "Flags", playground: "Playground", history: "History", settings: "Settings" };
 const humanize = (key: string) => {
   const s = key.replace(/-/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);

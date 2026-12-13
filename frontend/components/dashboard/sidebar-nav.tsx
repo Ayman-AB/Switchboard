@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, Flag, FolderKanban, History, Home, LogOut, Settings } from "lucide-react";
+import { ChevronDown, Flag, FlaskConical, FolderKanban, History, Home, LogOut, Settings } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useUser } from "@/components/user-provider";
@@ -13,6 +13,7 @@ import { toast } from "sonner";
 const workspace = [
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/flags", label: "Flags", icon: Flag },
+  { href: "/playground", label: "Playground", icon: FlaskConical },
   { href: "/history", label: "History", icon: History },
 ];
 const manage = [{ href: "/settings", label: "Settings", icon: Settings }];

@@ -1,251 +1,145 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, ArrowRight, Check, Flag, KeyRound, Loader2, Wrench } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 
 import { PublicHeader } from "@/components/public-header";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/switchboard/api";
-
-type Outcome = { status: number; variant: string | null; message: string; latency: number };
-
-const countries = [
-  ["US", "United States"],
-  ["CA", "Canada"],
-  ["GB", "United Kingdom"],
-  ["DE", "Germany"],
-] as const;
+const response = { variant: "ON", message: "Flag is enabled" };
 
 export default function ClientDemoPage() {
-  const [apiKey, setApiKey] = useState("");
-  const [flagKey, setFlagKey] = useState("new-checkout");
-  const [userId, setUserId] = useState("usr_1098");
-  const [country, setCountry] = useState("US");
-  const [plan, setPlan] = useState("Pro");
-  const [loading, setLoading] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [phase, setPhase] = useState<"ready" | "processing" | "complete">("ready");
+  const [requestBody, setRequestBody] = useState(() =>
+    JSON.stringify({
+      flag: "new-checkout",
+      user: { userId: "usr_1098", country: "US", plan: "Pro" },
+    }, null, 2)
+  );
 
-  const envLabel = apiKey.startsWith("sb_prod_") ? "PRODUCTION" : apiKey.startsWith("sb_dev_") ? "DEVELOPMENT" : null;
-  const canSubmit = apiKey.trim() !== "" && flagKey.trim() !== "" && !loading;
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSubmit) return;
-    setLoading(true);
-    setOutcome(null);
-    const started = performance.now();
-    const user: Record<string, string> = { country, plan };
-    if (userId.trim()) user.userId = userId.trim();
-    try {
-      const res = await fetch(`${API_URL}/evaluate`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey.trim()}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ flag: flagKey.trim(), user }),
-      });
-      let data: { variant?: string | null; message?: string } = {};
-      try {
-        data = await res.json();
-      } catch {
-        // réponse sans contenu (par exemple 401)
-      }
-      setOutcome({
-        status: res.status,
-        variant: data.variant ?? null,
-        message: data.message ?? (res.status === 401 ? "Invalid or missing API key" : "No message"),
-        latency: Math.round(performance.now() - started),
-      });
-    } catch {
-      setOutcome({
-        status: 0,
-        variant: null,
-        message: "Cannot reach the API. Is the server running?",
-        latency: Math.round(performance.now() - started),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const rawJson = outcome ? JSON.stringify({ variant: outcome.variant, message: outcome.message }, null, 2) : "";
+  useEffect(() => {
+    if (phase !== "processing") return;
+    const timer = window.setTimeout(() => setPhase("complete"), 900);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
 
   return (
     <div className="min-h-screen bg-background">
       <PublicHeader />
       <main className="mx-auto max-w-[1100px] px-6 py-14 sm:px-10 sm:py-20">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-semibold uppercase tracking-widest text-primary">Interactive client</span>
+          <span className="text-xs font-semibold uppercase tracking-widest text-primary">Client demo</span>
           <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
             See a flag decision<br />as your app sees it.
           </h1>
           <p className="mt-4 text-lg text-muted-foreground">
-            Paste an API key, choose a flag and a user, and call the real evaluate API.
+            A static example of the request your app sends and the response it receives.
           </p>
         </div>
 
         <div className="mt-12 grid overflow-hidden rounded-2xl border bg-background shadow-sm md:grid-cols-2">
-          {/* Request */}
-          <form onSubmit={submit} className="space-y-5 border-b p-6 sm:p-8 md:border-b-0 md:border-r">
+          <section className="space-y-5 border-b p-6 sm:p-8 md:border-b-0 md:border-r">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold tracking-widest text-muted-foreground">REQUEST</span>
-              {envLabel && <StatusBadge tone={envLabel === "PRODUCTION" ? "warning" : "neutral"}>{envLabel}</StatusBadge>}
+              <StatusBadge tone="neutral">EXAMPLE</StatusBadge>
+            </div>
+
+            <div className="rounded-md border bg-muted/30 px-3 py-3">
+              <span className="mr-3 rounded bg-emerald-500/10 px-2 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                POST
+              </span>
+              <code className="font-mono text-sm">/evaluate</code>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="api-key">API key</Label>
-              <Input
-                id="api-key"
-                type="password"
-                autoComplete="off"
-                className="h-11 font-mono text-sm"
-                placeholder="sb_dev_… or sb_prod_…"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
+              <label htmlFor="example-request-body" className="text-sm font-medium">Request body (editable)</label>
+              <Textarea
+                id="example-request-body"
+                value={requestBody}
+                onChange={(event) => {
+                  setRequestBody(event.target.value);
+                  setPhase("ready");
+                }}
+                spellCheck={false}
+                className="min-h-48 resize-y font-mono text-sm leading-relaxed"
+                aria-describedby="example-request-hint"
               />
-              <p className="text-xs text-muted-foreground">Create one in Settings → Environments.</p>
+              <p id="example-request-hint" className="text-xs text-muted-foreground">
+                Change the flag or add any sample user attributes you want.
+              </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="flag-key">Flag key</Label>
-              <div className="flex h-11 items-center gap-2 rounded-md border bg-background px-3">
-                <Flag className="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
-                <input
-                  id="flag-key"
-                  value={flagKey}
-                  onChange={(e) => setFlagKey(e.target.value)}
-                  className="w-full bg-transparent font-mono text-sm outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="user-id">User ID</Label>
-              <Input id="user-id" className="h-11" value={userId} onChange={(e) => setUserId(e.target.value)} />
-            </div>
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Country</Label>
-                <Select value={country} onValueChange={setCountry}>
-                  <SelectTrigger className="h-11 w-full" aria-label="Country"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {countries.map(([code, label]) => <SelectItem key={code} value={code}>{label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Plan</Label>
-                <Select value={plan} onValueChange={setPlan}>
-                  <SelectTrigger className="h-11 w-full" aria-label="Plan"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {["Free", "Pro", "Enterprise"].map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <Button type="submit" disabled={!canSubmit} className="h-11 w-full text-[15px]">
-              {loading ? (<><Loader2 className="size-4 animate-spin" /> Evaluating…</>) : (<>Evaluate flag <ArrowRight className="size-5" strokeWidth={1.5} /></>)}
+            <Button
+              type="button"
+              onClick={() => setPhase("processing")}
+              disabled={phase === "processing"}
+              className="h-11 w-full text-[15px]"
+            >
+              {phase === "processing" ? (
+                <><Loader2 className="size-4 animate-spin" /> Processing example…</>
+              ) : phase === "complete" ? (
+                <>Run example again <ArrowRight className="size-5" strokeWidth={1.5} /></>
+              ) : (
+                <>Show example response <ArrowRight className="size-5" strokeWidth={1.5} /></>
+              )}
             </Button>
-          </form>
 
-          {/* Response */}
-          <section className="space-y-5 bg-muted/30 p-6 sm:p-8" aria-live="polite" aria-busy={loading}>
+          </section>
+
+          <section
+            className="space-y-5 bg-muted/30 p-6 sm:p-8"
+            aria-label="Example response"
+            aria-live="polite"
+            aria-busy={phase === "processing"}
+          >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold tracking-widest text-muted-foreground">RESPONSE</span>
               <span className="font-mono text-xs text-muted-foreground">
-                {outcome ? `HTTP ${outcome.status || "—"} · ${outcome.latency} ms` : "—"}
+                {phase === "complete" ? "HTTP 200 · example" : phase === "processing" ? "Processing…" : "—"}
               </span>
             </div>
 
-            {!loading && !outcome && (
+            {phase === "ready" && (
               <div className="rounded-xl border border-dashed bg-background p-8 text-center text-sm text-muted-foreground">
-                Paste your API key and click <b className="text-foreground">Evaluate flag</b> to see the real answer from your server.
+                Click <b className="text-foreground">Show example response</b> to see a sample result.
               </div>
             )}
 
-            {loading && (
-              <div className="space-y-4 py-4">
-                <div className="space-y-3 rounded-xl border bg-background p-6">
-                  <span className="block h-10 w-10 animate-pulse rounded-full bg-muted" />
-                  <span className="block h-3 w-1/3 animate-pulse rounded bg-muted" />
-                  <span className="block h-6 w-2/3 animate-pulse rounded bg-muted" />
-                </div>
-                <p className="text-center text-sm text-muted-foreground">Asking Switchboard…</p>
+            {phase === "processing" && (
+              <div className="space-y-4 rounded-xl border bg-background p-6" role="status">
+                <span className="block h-10 w-10 animate-pulse rounded-full bg-muted" />
+                <span className="block h-3 w-1/3 animate-pulse rounded bg-muted" />
+                <span className="block h-6 w-2/3 animate-pulse rounded bg-muted" />
+                <p className="mb-0 text-center text-sm text-muted-foreground">Preparing the static example…</p>
               </div>
             )}
 
-            {outcome && (
+            {phase === "complete" && (
               <>
                 <div className="rounded-xl border bg-background p-6 text-center">
-                  {outcome.variant === "ON" && (
-                    <>
-                      <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white">
-                        <Check className="size-7" strokeWidth={2} />
-                      </span>
-                      <span className="mt-4 block text-xs font-semibold tracking-widest text-muted-foreground">THIS USER RECEIVES</span>
-                      <h2 className="mt-1 text-2xl font-semibold">The new experience</h2>
-                      <p className="mt-1 text-sm text-muted-foreground">{outcome.message}</p>
-                    </>
-                  )}
-                  {outcome.variant === "OFF" && (
-                    <>
-                      <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-slate-500 text-white">
-                        <Flag className="size-6" strokeWidth={2} />
-                      </span>
-                      <span className="mt-4 block text-xs font-semibold tracking-widest text-muted-foreground">THIS USER RECEIVES</span>
-                      <h2 className="mt-1 text-2xl font-semibold">The current experience</h2>
-                      <p className="mt-1 text-sm text-muted-foreground">{outcome.message}</p>
-                    </>
-                  )}
-                  {outcome.variant === "MAINTENANCE" && (
-                    <>
-                      <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-amber-500 text-white">
-                        <Wrench className="size-6" strokeWidth={2} />
-                      </span>
-                      <span className="mt-4 block text-xs font-semibold tracking-widest text-muted-foreground">THIS USER SEES THE MAINTENANCE PAGE</span>
-                      <h2 className="mt-1 text-2xl font-semibold">We&apos;ll be right back</h2>
-                      <p className="mx-auto mt-2 max-w-xs text-sm text-muted-foreground">{outcome.message}</p>
-                    </>
-                  )}
-                  {outcome.variant !== "ON" && outcome.variant !== "OFF" && outcome.variant !== "MAINTENANCE" && (
-                    <>
-                      <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-red-500 text-white">
-                        <AlertTriangle className="size-6" strokeWidth={2} />
-                      </span>
-                      <span className="mt-4 block text-xs font-semibold tracking-widest text-muted-foreground">REQUEST FAILED</span>
-                      <h2 className="mt-1 text-2xl font-semibold">{outcome.message}</h2>
-                      <p className="mt-1 text-sm text-muted-foreground">Treat this like OFF in your app: keep the current experience.</p>
-                    </>
-                  )}
+                  <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white">
+                    <Check className="size-7" strokeWidth={2} />
+                  </span>
+                  <span className="mt-4 block text-xs font-semibold tracking-widest text-muted-foreground">THIS USER RECEIVES</span>
+                  <h2 className="mt-1 text-2xl font-semibold">The new experience</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{response.message}</p>
                 </div>
 
                 <div className="overflow-hidden rounded-xl border bg-zinc-950 text-zinc-100 dark:bg-zinc-900">
-                  <span className="block border-b border-white/10 px-4 py-2 text-xs text-zinc-400">Raw response</span>
-                  <pre className="overflow-x-auto p-4 text-[13px] leading-relaxed"><code className="font-mono">{rawJson}</code></pre>
+                  <span className="block border-b border-white/10 px-4 py-2 text-xs text-zinc-400">Example response</span>
+                  <pre className="overflow-x-auto p-4 text-[13px] leading-relaxed">
+                    <code className="font-mono">{JSON.stringify(response, null, 2)}</code>
+                  </pre>
                 </div>
               </>
             )}
-          </section>
-        </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border bg-muted/30 p-5 text-sm">
-          <KeyRound className="size-[22px] shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <b className="font-medium">Use a dev key for demos.</b>
-            <p className="text-muted-foreground">
-              The key stays in this page and is only sent to your Switchboard server. Production keys should always stay
-              on your server.
+            <p className="mb-0 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground">
+              Static example only. No API key is requested and this page does not send an evaluation request.
             </p>
-          </div>
-          <Link href="/docs" className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
-            Read authentication guide <ArrowRight className="size-4" strokeWidth={1.5} />
-          </Link>
+          </section>
         </div>
       </main>
     </div>
