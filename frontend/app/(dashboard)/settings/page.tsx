@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Copy, Eye, EyeOff, MoreHorizontal, Plus } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 import { PageHead } from "@/components/dashboard/page-head";
@@ -12,10 +13,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useUser } from "@/components/user-provider";
 import { DeleteProjectDialog } from "@/components/dashboard/delete-project-dialog";
 import { cn } from "@/lib/utils";
 import { slugify, type Environment } from "@/lib/flags";
+import { API, apiFetch } from "@/lib/api";
 
 type Env = {
   id: string;
@@ -42,7 +45,14 @@ type ApiKeyRecord = {
   key?: string;
 };
 
-const API_KEYS_URL = "http://localhost:8080/switchboard/api/keys";
+type ProjectOption = {
+  id: number;
+  name: string;
+};
+
+const API_KEYS_URL = `${API}/keys`;
+const SELECTED_PROJECT_KEY = "switchboard.projectId";
+const PROJECT_NAME_KEY = "switchboard.projectName";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 function randomKey(prefix: string) {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
@@ -59,7 +69,12 @@ export default function SettingsPage() {
   const { env: activeEnvironment } = useDashboard();
   const { authenticatedFetch } = useUser();
   const [section, setSection] = useState<(typeof sections)[number]>("Environments");
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [selectingProject, setSelectingProject] = useState(false);
   const [envs, setEnvs] = useState(initialEnvs);
+  const [keysLoading, setKeysLoading] = useState(false);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const [regen, setRegen] = useState<Env | null>(null);
   const [typed, setTyped] = useState("");
@@ -75,7 +90,75 @@ export default function SettingsPage() {
   useEffect(() => {
     let cancelled = false;
 
-    authenticatedFetch(`${API_KEYS_URL}?environment=${activeEnvironment}${localStorage.getItem("switchboard.projectId") ? "&projectId=" + localStorage.getItem("switchboard.projectId") : ""}`)
+    async function loadProjects() {
+      try {
+        const response = await apiFetch("/projects");
+        if (!response.ok) throw new Error((await response.text()) || "Could not load projects");
+        const projectList = (await response.json()) as ProjectOption[];
+        if (cancelled) return;
+
+        setProjects(projectList);
+        const storedId = localStorage.getItem(SELECTED_PROJECT_KEY);
+        const selected = projectList.find((project) => String(project.id) === storedId);
+        if (selected) {
+          setSelectedProjectId(String(selected.id));
+          localStorage.setItem(PROJECT_NAME_KEY, selected.name);
+        } else {
+          setSelectedProjectId("");
+          if (storedId) {
+            localStorage.removeItem(SELECTED_PROJECT_KEY);
+            localStorage.removeItem(PROJECT_NAME_KEY);
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          toast.error(error instanceof Error ? error.message : "Could not load projects");
+        }
+      } finally {
+        if (!cancelled) setProjectsLoading(false);
+      }
+    }
+
+    void loadProjects();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function changeProject(projectId: string) {
+    const project = projects.find((item) => String(item.id) === projectId);
+    if (!project || projectId === selectedProjectId || selectingProject) return;
+
+    setSelectingProject(true);
+    try {
+      const response = await apiFetch(`/projects/${project.id}/select`, { method: "POST" });
+      if (!response.ok) throw new Error((await response.text()) || "Could not select project");
+
+      localStorage.setItem(SELECTED_PROJECT_KEY, String(project.id));
+      localStorage.setItem(PROJECT_NAME_KEY, project.name);
+      setSelectedProjectId(String(project.id));
+      setEnvs([]);
+      setVisible({});
+      window.dispatchEvent(new Event("switchboard:project"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not select project");
+    } finally {
+      setSelectingProject(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    setEnvs([]);
+    if (!selectedProjectId) {
+      setKeysLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+    setKeysLoading(true);
+
+    authenticatedFetch(`${API_KEYS_URL}?environment=${activeEnvironment}&projectId=${encodeURIComponent(selectedProjectId)}`)
       .then(async (response) => {
         if (!response.ok) {
           const body = await response.json().catch(() => null) as { error?: string } | null;
@@ -106,12 +189,15 @@ export default function SettingsPage() {
         if (!cancelled) {
           toast.error(error instanceof Error ? error.message : "Couldn't load API keys");
         }
+      })
+      .finally(() => {
+        if (!cancelled) setKeysLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [activeEnvironment, authenticatedFetch]);
+  }, [activeEnvironment, authenticatedFetch, selectedProjectId]);
 
   async function copyKey(env: Env) {
     try {
@@ -178,10 +264,10 @@ export default function SettingsPage() {
 
   async function addEnv() {
     const slug = slugify(newName);
-    if (!slug) return;
+    if (!slug || !selectedProjectId) return;
     setCreating(true);
     try {
-      const response = await authenticatedFetch(`${API_KEYS_URL}${localStorage.getItem("switchboard.projectId") ? "?projectId=" + localStorage.getItem("switchboard.projectId") : ""}`, {
+      const response = await authenticatedFetch(`${API_KEYS_URL}?projectId=${encodeURIComponent(selectedProjectId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ name: newName.trim(), environment: activeEnvironment }),
@@ -225,6 +311,29 @@ export default function SettingsPage() {
     <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-8 sm:px-8 sm:py-10">
       <PageHead title="Project settings" description="Manage environments, API keys, and project details." />
 
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="settings-project">Project to manage</Label>
+          <Select
+            value={selectedProjectId}
+            onValueChange={(projectId) => { void changeProject(projectId); }}
+            disabled={projectsLoading || selectingProject || projects.length === 0}
+          >
+            <SelectTrigger id="settings-project" className="w-64 bg-background">
+              <SelectValue placeholder={projectsLoading ? "Loading projects…" : "Select a project"} />
+            </SelectTrigger>
+            <SelectContent>
+              {projects.map((project) => (
+                <SelectItem key={project.id} value={String(project.id)}>{project.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {!projectsLoading && projects.length === 0 && (
+          <Button asChild variant="outline"><Link href="/projects">Create a project</Link></Button>
+        )}
+      </div>
+
       <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto lg:flex-col">
           {sections.map((s) => (
@@ -237,7 +346,7 @@ export default function SettingsPage() {
               {s}
             </button>
           ))}
-          <button onClick={() => setDeleting(true)} className="whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10">
+          <button onClick={() => setDeleting(true)} disabled={!selectedProjectId} className="whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50">
             Delete project
           </button>
         </nav>
@@ -255,10 +364,22 @@ export default function SettingsPage() {
                   <h2 className="text-xl font-semibold">Environments</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Use separate API keys for development and live traffic.</p>
                 </div>
-                <Button variant="outline" onClick={() => setAdding(true)}><Plus className="size-[18px]" strokeWidth={1.5} /> Add API key</Button>
+                <Button variant="outline" onClick={() => setAdding(true)} disabled={!selectedProjectId || selectingProject}><Plus className="size-[18px]" strokeWidth={1.5} /> Add API key</Button>
               </div>
 
-              {selectedEnvs.map((env) => (
+              {!selectedProjectId ? (
+                <div className="rounded-2xl border border-dashed bg-background px-6 py-12 text-center text-sm text-muted-foreground">
+                  Select a project above to view and manage its API keys.
+                </div>
+              ) : keysLoading ? (
+                <div className="rounded-2xl border bg-background px-6 py-12 text-center text-sm text-muted-foreground">
+                  Loading API keys…
+                </div>
+              ) : selectedEnvs.length === 0 ? (
+                <div className="rounded-2xl border border-dashed bg-background px-6 py-12 text-center text-sm text-muted-foreground">
+                  No API keys for this environment yet. Create one to get started.
+                </div>
+              ) : selectedEnvs.map((env) => (
                 <section key={env.id} className="overflow-hidden rounded-2xl border bg-background">
                   <div className="flex items-center gap-4 p-5">
                     <span className={cn("flex size-10 items-center justify-center rounded-xl text-sm font-semibold", env.active ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>
@@ -357,7 +478,7 @@ export default function SettingsPage() {
       {/* Add environment */}
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add an API key</DialogTitle><DialogDescription>Create a key for the currently selected environment.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Add an API key</DialogTitle><DialogDescription>Create a key for {projects.find((project) => String(project.id) === selectedProjectId)?.name ?? "the selected project"} in the currently selected environment.</DialogDescription></DialogHeader>
           <form id="add-env" onSubmit={(e) => { e.preventDefault(); addEnv(); }} className="space-y-4">
             <div className="space-y-2"><Label htmlFor="env-name">Key name</Label><Input id="env-name" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Web app" /></div>
             <div className="space-y-2"><Label htmlFor="env-desc">Description</Label><Input id="env-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="What is it used for?" /><p className="text-xs text-muted-foreground">Environment: {activeEnvironment === "prod" ? "Production" : "Development"}</p></div>

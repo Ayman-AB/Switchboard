@@ -2,8 +2,8 @@
 
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Menu, Search } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Menu } from "lucide-react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
@@ -11,12 +11,8 @@ import { useDashboard } from "@/components/dashboard/dashboard-provider";
 import { useUser } from "@/components/user-provider";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { apiFetch } from "@/lib/api";
 import { displayName, initialsOf } from "@/lib/user";
 import { cn } from "@/lib/utils";
-
-const PROJECT_ID_KEY = "switchboard.projectId";
-const PROJECT_NAME_KEY = "switchboard.projectName";
 
 const labels: Record<string, string> = { projects: "Projects", flags: "Flags", playground: "Playground", history: "History", settings: "Settings" };
 const humanize = (key: string) => {
@@ -27,45 +23,12 @@ const humanize = (key: string) => {
 function Breadcrumb() {
   const pathname = usePathname();
   const [root, key] = (pathname ?? "").split("/").filter(Boolean);
-  const [projectName, setProjectName] = useState<string | null>(null);
-
-  // Nom du projet actif : lu dans le navigateur, sinon demandé au serveur.
-  useEffect(() => {
-    async function read() {
-      const id = localStorage.getItem(PROJECT_ID_KEY);
-      if (!id) {
-        setProjectName(null);
-        return;
-      }
-      const cached = localStorage.getItem(PROJECT_NAME_KEY);
-      if (cached) {
-        setProjectName(cached);
-        return;
-      }
-      try {
-        const res = await apiFetch("/projects");
-        if (res.ok) {
-          const list: { id: number; name: string }[] = await res.json();
-          const project = list.find((p) => String(p.id) === id);
-          if (project) {
-            localStorage.setItem(PROJECT_NAME_KEY, project.name);
-            setProjectName(project.name);
-          }
-        }
-      } catch {
-        // pas grave : on affichera "No project"
-      }
-    }
-    read();
-    window.addEventListener("switchboard:project", read);
-    return () => window.removeEventListener("switchboard:project", read);
-  }, [pathname]);
-
-  const crumbs: { label: string; href?: string }[] = [{ label: projectName ?? "No project", href: "/projects" }];
+  const crumbs: { label: string; href?: string }[] = [];
+  if (root) {
+    crumbs.push({ label: labels[root] ?? humanize(root), href: key ? `/${root}` : undefined });
+  }
   if (key) {
-    crumbs.push({ label: labels[root] ?? humanize(root), href: `/${root}` }, { label: humanize(key) });
-  } else {
-    crumbs.push({ label: labels[root] ?? humanize(root ?? "") });
+    crumbs.push({ label: humanize(key) });
   }
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
@@ -86,24 +49,12 @@ function Breadcrumb() {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const { env, setEnv } = useDashboard();
   const { user } = useUser();
 
   useEffect(() => setMenuOpen(false), [pathname]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        router.push("/flags");
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
 
   return (
     <div className="min-h-screen bg-muted/30 lg:grid lg:grid-cols-[256px_1fr]">
@@ -126,17 +77,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </SheetContent>
           </Sheet>
 
-          <Breadcrumb />
+          <div className="hidden min-w-0 xl:block">
+            <Breadcrumb />
+          </div>
           <div className="flex-1" />
-
-          <button
-            onClick={() => router.push("/flags")}
-            className="hidden h-9 w-60 items-center gap-2 rounded-lg border bg-background px-3 text-sm text-muted-foreground transition-colors hover:bg-muted md:flex"
-          >
-            <Search className="size-4" strokeWidth={1.5} />
-            <span className="flex-1 text-left">Search flags…</span>
-            <kbd className="rounded border bg-muted px-1.5 py-0.5 font-sans text-[11px]">⌘ K</kbd>
-          </button>
 
           <div role="group" aria-label="Environment" className="flex rounded-lg border bg-muted p-0.5 text-sm">
             {(["dev", "prod"] as const).map((e) => (
@@ -149,7 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   env === e && "bg-background text-foreground shadow-sm"
                 )}
               >
-                {e === "prod" && <span className="size-1.5 rounded-full bg-emerald-500" />}
+                {env === e && <span className="size-1.5 rounded-full bg-emerald-500" />}
                 {e === "dev" ? "Dev" : "Prod"}
               </button>
             ))}

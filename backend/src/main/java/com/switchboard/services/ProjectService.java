@@ -52,6 +52,17 @@ public class ProjectService {
     }
 
     @Transactional
+    public ProjectDTO updateProject(Long ownerId, Long projectId, String name, String description) {
+        Project project = getOwnedProject(ownerId, projectId);
+        if (project == null) {
+            return null;
+        }
+        project.setName(name);
+        project.setDescription(description);
+        return toDTO(project);
+    }
+
+    @Transactional
     public boolean deleteProject(Long ownerId, Long projectId) {
         Project p = getOwnedProject(ownerId, projectId);
         if (p == null) {

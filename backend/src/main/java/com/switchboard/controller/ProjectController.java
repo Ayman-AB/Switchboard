@@ -71,6 +71,32 @@ public class ProjectController {
         return Response.status(Response.Status.CREATED).entity(created).build();
     }
 
+    // POST /api/projects/{id}/update   (form: name, description)
+    @POST
+    @Path("/{id}/update")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response update(@Context HttpServletRequest request,
+                           @PathParam("id") Long id,
+                           @FormParam("name") String name,
+                           @FormParam("description") String description) {
+        Long userId = currentUserId(request);
+        if (userId == null) {
+            return unauthorized();
+        }
+        if (name == null || name.trim().isEmpty()) {
+            return Response.status(Response.Status.BAD_REQUEST).entity("Project name is required").build();
+        }
+        if (name.trim().length() > 100) {
+            return Response.status(Response.Status.BAD_REQUEST).entity("Project name is too long (max 100)").build();
+        }
+        ProjectDTO updated = projectService.updateProject(userId, id, name.trim(),
+                description == null || description.trim().isEmpty() ? null : description.trim());
+        if (updated == null) {
+            return Response.status(Response.Status.NOT_FOUND).entity("Project not found").build();
+        }
+        return Response.ok(updated).build();
+    }
+
     // DELETE /api/projects/{id}
     @DELETE
     @Path("/{id}")

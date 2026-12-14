@@ -67,7 +67,12 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   }, [env]);
 
   useEffect(() => {
-    load();
+    const handleProjectChange = () => {
+      void load();
+    };
+    void load();
+    window.addEventListener("switchboard:project", handleProjectChange);
+    return () => window.removeEventListener("switchboard:project", handleProjectChange);
   }, [load, pathname]);
 
   /** Appel d'écriture : ajoute le projet actif, puis recharge la liste si tout va bien. */

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, FolderKanban, Plus, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { FolderKanban, FolderOpen, KeyRound, Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHead } from "@/components/dashboard/page-head";
@@ -16,8 +17,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, form } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 type Project = {
   id: number;
@@ -29,11 +31,6 @@ type Project = {
 };
 
 const SELECTED_KEY = "switchboard.projectId";
-const tones = [
-  "bg-primary/10 text-primary",
-  "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-];
 
 function formatUpdated(iso: string | null) {
   if (!iso) return "";
@@ -45,13 +42,19 @@ function formatUpdated(iso: string | null) {
 }
 
 export default function ProjectsPage() {
+  const router = useRouter();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [openingId, setOpeningId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [toDelete, setToDelete] = useState<Project | null>(null);
+  const [editing, setEditing] = useState<Project | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const empty = !loading && projects.length === 0;
 
   const load = useCallback(async () => {
@@ -67,9 +70,14 @@ export default function ProjectsPage() {
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem(SELECTED_KEY);
-    if (saved) setSelectedId(Number(saved));
-    load();
+    const syncSelected = () => {
+      const saved = localStorage.getItem(SELECTED_KEY);
+      setSelectedId(saved ? Number(saved) : null);
+    };
+    syncSelected();
+    void load();
+    window.addEventListener("switchboard:project", syncSelected);
+    return () => window.removeEventListener("switchboard:project", syncSelected);
   }, [load]);
 
   async function create() {
@@ -83,22 +91,61 @@ export default function ProjectsPage() {
       setName("");
       setDescription("");
       toast.success("Project created successfully");
-      load();
+      window.dispatchEvent(new Event("switchboard:project"));
+      await load();
     } else {
       toast.error((await res.text()) || "Could not create project");
     }
   }
 
-  async function apply(p: Project) {
-    const res = await apiFetch(`/projects/${p.id}/select`, { method: "POST" });
-    if (res.ok) {
-      localStorage.setItem(SELECTED_KEY, String(p.id));
-      localStorage.setItem("switchboard.projectName", p.name);
+  async function navigateToProject(project: Project, destination: "/flags" | "/settings") {
+    if (openingId !== null) return;
+    setOpeningId(project.id);
+    try {
+      const res = await apiFetch(`/projects/${project.id}/select`, { method: "POST" });
+      if (!res.ok) {
+        throw new Error((await res.text()) || "Could not open project");
+      }
+      localStorage.setItem(SELECTED_KEY, String(project.id));
+      localStorage.setItem("switchboard.projectName", project.name);
+      setSelectedId(project.id);
       window.dispatchEvent(new Event("switchboard:project"));
-      setSelectedId(p.id);
-      toast.success(`${p.name} is now the active project`);
-    } else {
-      toast.error("Could not select project");
+      router.push(destination);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not open project");
+    } finally {
+      setOpeningId(null);
+    }
+  }
+
+  function startEdit(project: Project) {
+    setEditing(project);
+    setEditName(project.name);
+    setEditDescription(project.description ?? "");
+  }
+
+  async function saveEdit() {
+    if (!editing || !editName.trim() || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      const res = await apiFetch(`/projects/${editing.id}/update`, {
+        method: "POST",
+        body: form({ name: editName.trim(), description: editDescription.trim() }),
+      });
+      if (!res.ok) {
+        throw new Error((await res.text()) || "Could not update project");
+      }
+      const updated = (await res.json()) as Project;
+      setProjects((current) => current.map((project) => project.id === updated.id ? updated : project));
+      if (selectedId === updated.id) {
+        localStorage.setItem("switchboard.projectName", updated.name);
+      }
+      setEditing(null);
+      toast.success("Project updated");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update project");
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -109,9 +156,9 @@ export default function ProjectsPage() {
       if (selectedId === toDelete.id) {
         localStorage.removeItem(SELECTED_KEY);
         localStorage.removeItem("switchboard.projectName");
-        window.dispatchEvent(new Event("switchboard:project"));
         setSelectedId(null);
       }
+      window.dispatchEvent(new Event("switchboard:project"));
       toast.success("Project deleted");
       setToDelete(null);
       load();
@@ -126,15 +173,15 @@ export default function ProjectsPage() {
     <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-8 sm:px-8 sm:py-10">
       <PageHead
         title="Projects"
-        description="Organize flags and environments for each application."
+        description="Choose a project to open its feature flags."
         action={<Button onClick={openCreate}><Plus className="size-[18px]" strokeWidth={1.5} /> Create project</Button>}
       />
 
-      <div className="text-sm text-muted-foreground">
-        {loading ? "Loading…" : empty ? "No projects" : `${projects.length} project${projects.length === 1 ? "" : "s"}`}
-      </div>
-
-      {empty ? (
+      {loading ? (
+        <div className="rounded-2xl border bg-background px-6 py-14 text-center text-sm text-muted-foreground">
+          Loading projects…
+        </div>
+      ) : empty ? (
         <div className="flex flex-col items-center rounded-2xl border border-dashed bg-background px-6 py-20 text-center">
           <div className="flex size-14 items-center justify-center rounded-2xl bg-muted">
             <FolderKanban className="size-7 text-muted-foreground" strokeWidth={1.5} />
@@ -146,44 +193,82 @@ export default function ProjectsPage() {
           <Button className="mt-6" onClick={openCreate}><Plus className="size-[18px]" strokeWidth={1.5} /> Create project</Button>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {projects.map((p, i) => (
-            <article
-              key={p.id}
-              className={cn(
-                "flex flex-col rounded-2xl border bg-background p-6 transition-shadow hover:shadow-md",
-                selectedId === p.id && "border-primary ring-1 ring-primary"
-              )}
-            >
-              <div className="flex items-start justify-between">
-                <span className={cn("flex size-12 items-center justify-center rounded-xl text-lg font-semibold", tones[i % tones.length])}>
-                  {p.name[0].toUpperCase()}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="-mr-2 -mt-1 size-8"
-                  aria-label={`Delete ${p.name}`}
-                  onClick={() => setToDelete(p)}
-                >
-                  <Trash2 className="size-5" strokeWidth={1.5} />
-                </Button>
-              </div>
-              <h2 className="mt-4 text-lg font-semibold">{p.name}</h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">{p.description || "No description"}</p>
-              <div className="mt-5 flex gap-5 text-sm text-muted-foreground">
-                <span><b className="font-semibold text-foreground">{p.flags}</b> flags</span>
-                <span><b className="font-semibold text-foreground">{p.environments}</b> environments</span>
-              </div>
-              <div className="mt-5 flex items-center justify-between border-t pt-4 text-xs text-muted-foreground">
-                <small>{formatUpdated(p.updatedAt)}</small>
-                <Button size="sm" variant={selectedId === p.id ? "secondary" : "outline"} onClick={() => apply(p)}>
-                  {selectedId === p.id ? <><Check className="size-4" /> Active</> : "Apply"}
-                </Button>
-              </div>
-            </article>
-          ))}
-        </div>
+        <section className="overflow-hidden rounded-2xl border bg-background" aria-label="Your projects">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
+            <h2 className="text-sm font-semibold">Your projects</h2>
+            <span className="text-sm text-muted-foreground">
+              {projects.length} project{projects.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          <Table className="min-w-[760px]">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pl-5">Project</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead className="text-right">Flags</TableHead>
+                <TableHead>Updated</TableHead>
+                <TableHead className="pr-5 text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {projects.map((p) => {
+                return (
+                  <TableRow key={p.id}>
+                    <TableCell className="pl-5">
+                      <div className="flex min-w-48 items-center gap-2.5">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                          <FolderKanban className="size-4" strokeWidth={1.5} />
+                        </span>
+                        <h3 className="truncate text-sm font-semibold">{p.name}</h3>
+                      </div>
+                    </TableCell>
+                    <TableCell className="max-w-[280px] truncate text-muted-foreground" title={p.description ?? "No description"}>
+                      {p.description || "No description"}
+                    </TableCell>
+                    <TableCell className="text-right font-medium">{p.flags}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {formatUpdated(p.updatedAt) || "—"}
+                    </TableCell>
+                    <TableCell className="pr-5 text-right">
+                      <DropdownMenu modal={false}>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 shrink-0 text-muted-foreground"
+                            disabled={openingId !== null}
+                            aria-label={`Actions for ${p.name}`}
+                          >
+                            {openingId === p.id
+                              ? <Loader2 className="size-4 animate-spin" />
+                              : <MoreHorizontal className="size-4" />}
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => { void navigateToProject(p, "/flags"); }}>
+                            <FolderOpen className="size-4" /> Open project
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => { void navigateToProject(p, "/settings"); }}>
+                            <KeyRound className="size-4" /> Manage API keys
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => startEdit(p)}>
+                            <Pencil className="size-4" /> Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() => setToDelete(p)}
+                          >
+                            <Trash2 className="size-4" /> Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </section>
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>
@@ -206,6 +291,42 @@ export default function ProjectsPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreating(false)}>Cancel</Button>
             <Button type="submit" form="create-project" disabled={!name.trim()}>Create project</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit project</DialogTitle>
+            <DialogDescription>Update the project name or description.</DialogDescription>
+          </DialogHeader>
+          <form id="edit-project" onSubmit={(event) => { event.preventDefault(); void saveEdit(); }} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-project-name">Project name</Label>
+              <Input
+                id="edit-project-name"
+                autoFocus
+                maxLength={100}
+                value={editName}
+                onChange={(event) => setEditName(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-project-description">Description</Label>
+              <Input
+                id="edit-project-description"
+                value={editDescription}
+                onChange={(event) => setEditDescription(event.target.value)}
+                placeholder="What is this project for?"
+              />
+            </div>
+          </form>
+          <DialogFooter>
+            <Button variant="outline" disabled={savingEdit} onClick={() => setEditing(null)}>Cancel</Button>
+            <Button type="submit" form="edit-project" disabled={!editName.trim() || savingEdit}>
+              {savingEdit ? <><Loader2 className="size-4 animate-spin" /> Saving…</> : "Save changes"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
