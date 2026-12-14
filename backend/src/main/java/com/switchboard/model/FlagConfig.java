@@ -1,6 +1,6 @@
 package com.switchboard.model;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,8 +10,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
@@ -36,7 +34,7 @@ public class FlagConfig {
     private String maintenanceMessage;
 
     @Column(name = "maintenance_return_at")
-    private LocalDateTime maintenanceReturnAt;
+    private Instant maintenanceReturnAt;
 
     @Column(nullable = false)
     private Long version = 0L;
@@ -46,17 +44,7 @@ public class FlagConfig {
     private User updatedBy;
 
     @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
-
-    @PrePersist
-    protected void onCreate() {
-        updatedAt = LocalDateTime.now();
-    }
-
-    @PreUpdate
-    protected void onUpdate() {
-        updatedAt = LocalDateTime.now();
-    }
+    private Instant updatedAt;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -68,11 +56,12 @@ public class FlagConfig {
     public void setEnabled(Boolean enabled) { this.enabled = enabled; }
     public String getMaintenanceMessage() { return maintenanceMessage; }
     public void setMaintenanceMessage(String maintenanceMessage) { this.maintenanceMessage = maintenanceMessage; }
-    public LocalDateTime getMaintenanceReturnAt() { return maintenanceReturnAt; }
-    public void setMaintenanceReturnAt(LocalDateTime maintenanceReturnAt) { this.maintenanceReturnAt = maintenanceReturnAt; }
+    public Instant getMaintenanceReturnAt() { return maintenanceReturnAt; }
+    public void setMaintenanceReturnAt(Instant maintenanceReturnAt) { this.maintenanceReturnAt = maintenanceReturnAt; }
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }
     public User getUpdatedBy() { return updatedBy; }
     public void setUpdatedBy(User updatedBy) { this.updatedBy = updatedBy; }
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 }

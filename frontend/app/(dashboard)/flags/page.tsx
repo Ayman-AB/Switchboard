@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ExternalLink, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHead } from "@/components/dashboard/page-head";
@@ -32,6 +33,7 @@ const tone = { ON: "success", MAINTENANCE: "warning", OFF: "neutral" } as const;
 const DEFAULT_MAINTENANCE_MESSAGE = "We're making a few improvements. Please try again shortly.";
 
 export default function FlagsPage() {
+  const router = useRouter();
   const { env, flags, loading, hasProject, setFlagStatus, addFlag, updateFlag, deleteFlag } = useDashboard();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -225,7 +227,22 @@ export default function FlagsPage() {
             </TableHeader>
             <TableBody>
               {filtered.map((flag) => (
-                <TableRow key={flag.key}>
+                <TableRow
+                  key={flag.key}
+                  className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                  tabIndex={0}
+                  onClick={(event) => {
+                    if (event.target instanceof Element && event.target.closest("button, a, input, [role='switch']")) {
+                      return;
+                    }
+                    router.push(`/flags/${encodeURIComponent(flag.key)}`);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && event.target === event.currentTarget) {
+                      router.push(`/flags/${encodeURIComponent(flag.key)}`);
+                    }
+                  }}
+                >
                   <TableCell className="pl-6">
                     <Link href={`/flags/${flag.key}`} className="group block">
                       <b className="block font-medium group-hover:underline">{flag.name}</b>
@@ -261,6 +278,9 @@ export default function FlagsPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => router.push(`/flags/${encodeURIComponent(flag.key)}`)}>
+                            <ExternalLink className="size-4" /> Open details
+                          </DropdownMenuItem>
                           <DropdownMenuItem onSelect={() => openEdit(flag)}>
                             <Pencil className="size-4" /> Edit
                           </DropdownMenuItem>

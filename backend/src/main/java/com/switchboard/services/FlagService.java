@@ -1,6 +1,9 @@
 package com.switchboard.services;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -8,9 +11,11 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import com.switchboard.dao.FlagDAO;
+import com.switchboard.dao.MaintenanceScheduleDAO;
 import com.switchboard.dto.FlagDTO;
 import com.switchboard.model.Flag;
 import com.switchboard.model.FlagConfig;
+import com.switchboard.model.HistoryAction;
 import com.switchboard.model.Project;
 import com.switchboard.model.User;
 
@@ -39,6 +44,12 @@ public class FlagService {
 
     @Inject
     private FlagDAO flagDAO;
+
+    @Inject
+    private Clock clock;
+
+    @Inject
+    private MaintenanceScheduleDAO maintenanceScheduleDAO;
 
     @Inject
     private ProjectService projectService;
@@ -92,7 +103,7 @@ public class FlagService {
     }
 
     /** ON = active ; MAINTENANCE = desactive avec un message ; OFF = desactive sans message. */
-    private String statusOf(FlagConfig c) {
+    public String statusOf(FlagConfig c) {
         if (c != null && Boolean.TRUE.equals(c.getEnabled())) {
             return "ON";
         }
@@ -108,6 +119,7 @@ public class FlagService {
         c.setEnv(env);
         c.setEnabled(false); // un flag cree est OFF
         c.setUpdatedBy(user);
+        c.setUpdatedAt(clock.instant());
         return flagDAO.createConfig(c);
     }
 
@@ -125,9 +137,9 @@ public class FlagService {
             d.env = c.getEnv() == null ? null : c.getEnv().toLowerCase();
             d.maintenanceMessage = c.getMaintenanceMessage();
             d.maintenanceReturnAt = c.getMaintenanceReturnAt() == null ? null
-                    : c.getMaintenanceReturnAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+                    : DateTimeFormatter.ISO_INSTANT.format(c.getMaintenanceReturnAt());
             d.updatedAt = c.getUpdatedAt() == null ? null
-                    : c.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+                    : DateTimeFormatter.ISO_INSTANT.format(c.getUpdatedAt());
         }
         return d;
     }
@@ -181,8 +193,8 @@ public class FlagService {
         FlagConfig dev = newConfig(flag, "dev", user);
         newConfig(flag, "prod", user);
 
-        flagDAO.addHistory(p, flag, k, "dev", userId, "CREATED", null, "OFF");
-        flagDAO.addHistory(p, flag, k, "prod", userId, "CREATED", null, "OFF");
+        flagDAO.addHistory(p, flag, k, "dev", userId, HistoryAction.CREATED, null, "OFF");
+        flagDAO.addHistory(p, flag, k, "prod", userId, HistoryAction.CREATED, null, "OFF");
         return toDTO(flag, dev);
     }
 
@@ -199,7 +211,7 @@ public class FlagService {
         f.setDescription(description == null || description.trim().isEmpty() ? null : description.trim());
         f.setVersion(f.getVersion() + 1);
 
-        flagDAO.addHistory(p, f, f.getKey(), e.toLowerCase(), userId, "UPDATED", before, n);
+        flagDAO.addHistory(p, f, f.getKey(), e.toLowerCase(), userId, HistoryAction.UPDATED, before, n);
         return toDTO(f, flagDAO.findConfig(f.getId(), e));
     }
 
@@ -212,27 +224,36 @@ public class FlagService {
         Flag f = ownedFlag(p, key);
         User user = flagDAO.getUser(userId);
 
-        FlagConfig c = flagDAO.findConfig(f.getId(), e);
+        FlagConfig c = flagDAO.lockConfig(f.getId(), e);
         if (c == null) {
             c = newConfig(f, e, user);
         }
 
         String s = status == null ? "" : status.trim().toUpperCase();
-        String before = statusOf(c);
-        String action;
+        Instant parsedReturnAt = "MAINTENANCE".equals(s) ? parseDate(returnAt) : null;
+        HistoryAction action = switch (s) {
+            case "ON" -> HistoryAction.ENABLED;
+            case "OFF" -> HistoryAction.DISABLED;
+            case "MAINTENANCE" -> HistoryAction.MAINTENANCE;
+            default -> throw new FlagException(400, "Status must be ON, OFF or MAINTENANCE");
+        };
+        applyStatus(c, user, s, message, parsedReturnAt, action);
+        return toDTO(f, c);
+    }
 
-        switch (s) {
+    public void applyStatus(FlagConfig config, User actor, String status, String message,
+                            Instant returnAt, HistoryAction historyAction) {
+        String before = statusOf(config);
+        switch (status) {
             case "ON":
-                c.setEnabled(true);
-                c.setMaintenanceMessage(null);
-                c.setMaintenanceReturnAt(null);
-                action = "ENABLED";
+                config.setEnabled(true);
+                config.setMaintenanceMessage(null);
+                config.setMaintenanceReturnAt(null);
                 break;
             case "OFF":
-                c.setEnabled(false);
-                c.setMaintenanceMessage(null);
-                c.setMaintenanceReturnAt(null);
-                action = "DISABLED";
+                config.setEnabled(false);
+                config.setMaintenanceMessage(null);
+                config.setMaintenanceReturnAt(null);
                 break;
             case "MAINTENANCE":
                 if (message == null || message.trim().isEmpty()) {
@@ -241,38 +262,50 @@ public class FlagService {
                 if (message.trim().length() > 1000) {
                     throw new FlagException(400, "Maintenance message is too long (max 1000)");
                 }
-                c.setEnabled(false);
-                c.setMaintenanceMessage(message.trim());
-                c.setMaintenanceReturnAt(parseDate(returnAt));
-                action = "MAINTENANCE";
+                config.setEnabled(false);
+                config.setMaintenanceMessage(message.trim());
+                config.setMaintenanceReturnAt(returnAt);
                 break;
             default:
                 throw new FlagException(400, "Status must be ON, OFF or MAINTENANCE");
         }
 
-        c.setVersion(c.getVersion() + 1);
-        c.setUpdatedBy(user);
-        flagDAO.addHistory(p, f, f.getKey(), e.toLowerCase(), userId, action, before, s);
-        return toDTO(f, c);
+        config.setVersion(config.getVersion() + 1);
+        config.setUpdatedBy(actor);
+        config.setUpdatedAt(clock.instant());
+        if (actor == null) {
+            flagDAO.addSystemHistory(config.getFlag().getProject(), config.getFlag(),
+                    config.getFlag().getKey(), config.getEnv(), historyAction, before, status);
+        } else {
+            flagDAO.addHistory(config.getFlag().getProject(), config.getFlag(),
+                    config.getFlag().getKey(), config.getEnv(), actor.getId(), historyAction, before, status);
+        }
     }
 
     @Transactional
     public void delete(Long userId, Long projectId, String key) {
         Project p = ownedProject(userId, projectId);
         Flag f = ownedFlag(p, key);
-        flagDAO.addHistory(p, null, f.getKey(), "dev", userId, "DELETED", f.getName(), null);
-        flagDAO.addHistory(p, null, f.getKey(), "prod", userId, "DELETED", f.getName(), null);
+        if (maintenanceScheduleDAO.hasSchedulesForFlag(f.getId())) {
+            throw new FlagException(409, "A flag with maintenance schedule history cannot be deleted");
+        }
+        flagDAO.addHistory(p, null, f.getKey(), "dev", userId, HistoryAction.DELETED, f.getName(), null);
+        flagDAO.addHistory(p, null, f.getKey(), "prod", userId, HistoryAction.DELETED, f.getName(), null);
         flagDAO.deleteFlag(f);
     }
 
-    private LocalDateTime parseDate(String value) {
+    private Instant parseDate(String value) {
         if (value == null || value.trim().isEmpty()) {
             return null;
         }
         try {
-            return LocalDateTime.parse(value.trim());
-        } catch (DateTimeParseException ex) {
-            throw new FlagException(400, "Invalid return date (expected yyyy-MM-ddTHH:mm)");
+            return Instant.parse(value.trim());
+        } catch (DateTimeParseException ignored) {
+            try {
+                return LocalDateTime.parse(value.trim()).toInstant(ZoneOffset.UTC);
+            } catch (DateTimeParseException ex) {
+                throw new FlagException(400, "Invalid return date (expected an ISO-8601 UTC instant)");
+            }
         }
     }
 }

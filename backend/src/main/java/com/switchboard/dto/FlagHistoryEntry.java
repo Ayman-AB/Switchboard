@@ -1,6 +1,6 @@
 package com.switchboard.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record FlagHistoryEntry(
         Long id,
@@ -12,5 +12,5 @@ public record FlagHistoryEntry(
         String action,
         String beforeState,
         String afterState,
-        LocalDateTime createdAt) {
+        Instant createdAt) {
 }

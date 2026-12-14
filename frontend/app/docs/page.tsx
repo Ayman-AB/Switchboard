@@ -54,16 +54,25 @@ const curlCode = [
 ].join("\n");
 
 const responsesCode = `// The flag is ON
-{ "variant": "ON", "message": "Flag is enabled" }
+{ "variant": "ON", "message": "Flag is enabled", "serverTime": "2026-12-13T21:00:00Z" }
 
 // The flag is OFF
-{ "variant": "OFF", "message": "Flag is disabled" }
+{ "variant": "OFF", "message": "Flag is disabled", "serverTime": "2026-12-13T21:00:00Z" }
 
 // The flag is in MAINTENANCE
-{ "variant": "MAINTENANCE", "message": "Payment is being updated. Please come back soon." }`;
+{
+  "variant": "MAINTENANCE",
+  "message": "Payment is being updated. Please come back soon.",
+  "nextMaintenance": {
+    "startsAt": "2026-12-14T01:00:00Z",
+    "endsAt": "2026-12-14T01:30:00Z",
+    "message": "Payment is being updated. Please come back soon."
+  },
+  "serverTime": "2026-12-13T21:00:00Z"
+}`;
 
 const useCode = `const res = await fetch(API + "/evaluate", { /* ... */ });
-const { variant, message } = await res.json();
+const { variant, message, nextMaintenance, serverTime } = await res.json();
 
 if (variant === "MAINTENANCE") {
   showMaintenancePage(message);   // your custom message
@@ -182,9 +191,11 @@ export default function DocsPage() {
             Responses
           </h2>
           <p className={p}>
-            The answer always has a <code className={code}>variant</code> and a human-readable{" "}
-            <code className={code}>message</code>. The variant is one of <code className={code}>ON</code>,{" "}
-            <code className={code}>OFF</code> or <code className={code}>MAINTENANCE</code>.
+            The answer includes a <code className={code}>variant</code>, a human-readable <code className={code}>message</code>,
+            and the server&apos;s current UTC time in <code className={code}>serverTime</code>. If a future maintenance window
+            is pending, <code className={code}>nextMaintenance</code> includes its UTC start/end times and message.
+            The variant is <code className={code}>ON</code>, <code className={code}>OFF</code> or{" "}
+            <code className={code}>MAINTENANCE</code>.
           </p>
           <CodeBlock>{responsesCode}</CodeBlock>
           <CodeBlock>{useCode}</CodeBlock>
@@ -213,17 +224,24 @@ export default function DocsPage() {
           <div className="mt-4 flex gap-3 rounded-xl border p-4">
             <Wrench className="mt-0.5 size-5 shrink-0 text-primary" strokeWidth={1.5} aria-hidden="true" />
             <p className="text-sm text-muted-foreground">
-              Open a flag, choose <b className="text-foreground">Maintenance</b>, write a message and an optional
-              return time, then save. The API now answers <code className={code}>MAINTENANCE</code> with your message.
+              Open a flag and use <b className="text-foreground">Scheduled maintenance</b> to set a start, end and
+              client-facing message for the selected environment. Times are entered in your local timezone and stored
+              as UTC. The backend checks due schedules every 30 seconds; at the start it disables the flag and
+              <code className={code}> /evaluate</code> returns <code className={code}>MAINTENANCE</code> with your message.
             </p>
           </div>
           <p className={p}>
-            Your app decides how to display it. The dashboard also provides a ready-made maintenance page at{" "}
+            At the end, the previous flag state is restored unless a manager changed the flag manually during the
+            window. A late or missed window is recorded without turning maintenance on after its end. Overlapping
+            pending/active windows for the same environment are rejected. The API does not push notifications to client
+            apps: clients should call <code className={code}>/evaluate</code> as part of their normal request flow and
+            display the returned message. <code className={code}>nextMaintenance</code> lets clients show a planned
+            downtime notice before it starts. Evaluation remains read-only. Manual Maintenance mode is immediate; its
+            optional “Back at” time is informational only. The dashboard also provides a ready-made maintenance page at{" "}
             <Link href="/maintenance" className="text-primary underline underline-offset-4">
               /maintenance
             </Link>
-            , which accepts <code className={code}>?message=</code> and <code className={code}>&amp;back=</code>. The
-            return time is saved in the dashboard; if you want users to see it, include it in the message.
+            , which accepts <code className={code}>?message=</code> and <code className={code}>&amp;back=</code>.
           </p>
 
           <h2 id="rules" className={h2}>

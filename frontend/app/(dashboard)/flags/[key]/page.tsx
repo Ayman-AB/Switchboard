@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Copy, ExternalLink, Wrench } from "lucide-react";
 import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/dashboard-provider";
+import { MaintenanceSchedulePanel } from "@/components/dashboard/maintenance-schedule-panel";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,6 +26,13 @@ const options: { id: FlagStatus; title: string; text: string }[] = [
   { id: "OFF", title: "Off", text: "Users get the default experience" },
   { id: "MAINTENANCE", title: "Maintenance", text: "Show a maintenance page with your message" },
 ];
+
+function toLocalDateTime(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
 
 export default function FlagDetailPage() {
   const { key } = useParams<{ key: string }>();
@@ -50,7 +58,7 @@ export default function FlagDetailPage() {
   }
 
   // la clé force le formulaire à repartir des données du serveur après chaque rechargement
-  const editorKey = [flag.key, env, flag.status, flag.updatedAt, flag.name, flag.maintenanceMessage].join("|");
+  const editorKey = [flag.key, env, flag.status, flag.updatedAt, flag.name, flag.maintenanceMessage, flag.maintenanceReturnAt].join("|");
   return <FlagEditor key={editorKey} flag={flag} />;
 }
 
@@ -60,23 +68,30 @@ function FlagEditor({ flag }: { flag: Flag }) {
   const envName = env === "prod" ? "Production" : "Development";
 
   const savedMessage = flag.maintenanceMessage ?? DEFAULT_MESSAGE;
-  const savedBackAt = (flag.maintenanceReturnAt ?? "").slice(0, 16);
-
   const [status, setStatus] = useState<FlagStatus>(flag.status);
   const [message, setMessage] = useState(savedMessage);
-  const [backAt, setBackAt] = useState(savedBackAt);
+  const [savedBackAt, setSavedBackAt] = useState("");
+  const [backAt, setBackAt] = useState("");
   const [name, setName] = useState(flag.name);
   const [description, setDescription] = useState(flag.description ?? "");
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    const localDateTime = toLocalDateTime(flag.maintenanceReturnAt);
+    setBackAt(localDateTime);
+    setSavedBackAt(localDateTime);
+  }, [flag.maintenanceReturnAt]);
+
   const statusDirty =
     status !== flag.status ||
     (status === "MAINTENANCE" && (message !== savedMessage || backAt !== savedBackAt));
   const detailsDirty = name !== flag.name || description !== (flag.description ?? "");
 
-  const previewLink = `/maintenance?message=${encodeURIComponent(message)}&back=${encodeURIComponent(backAt)}`;
+  const previewLink = `/maintenance?message=${encodeURIComponent(message)}&back=${encodeURIComponent(
+    backAt ? new Date(backAt).toISOString() : ""
+  )}`;
   const backText = backAt ? new Date(backAt).toLocaleString() : null;
 
   async function saveStatus() {
@@ -89,7 +104,9 @@ function FlagEditor({ flag }: { flag: Flag }) {
     const r = await setFlagStatus(
       flag.key,
       status,
-      status === "MAINTENANCE" ? { message: message.trim(), returnAt: backAt } : undefined
+      status === "MAINTENANCE"
+        ? { message: message.trim(), returnAt: backAt ? new Date(backAt).toISOString() : "" }
+        : undefined
     );
     setBusy(false);
     setConfirm(false);
@@ -180,7 +197,7 @@ function FlagEditor({ flag }: { flag: Flag }) {
         </div>
       </div>
 
-      <div className="mx-auto grid max-w-[1200px] gap-6 px-4 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mx-auto grid max-w-[1200px] gap-6 px-4 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.85fr)]">
         <div className="space-y-6">
           {/* Status */}
           <section className={card}>
@@ -259,7 +276,7 @@ function FlagEditor({ flag }: { flag: Flag }) {
         </div>
 
         {/* Aside */}
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:h-fit">
+        <aside className="space-y-4">
           <div className={card}>
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-muted-foreground">What users see</span>
@@ -285,6 +302,7 @@ function FlagEditor({ flag }: { flag: Flag }) {
               </p>
             )}
           </div>
+          <MaintenanceSchedulePanel flagKey={flag.key} />
         </aside>
       </div>
 

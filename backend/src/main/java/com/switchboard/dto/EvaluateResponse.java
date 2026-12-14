@@ -1,3 +1,10 @@
 package com.switchboard.dto;
 
-public record EvaluateResponse(String variant, String message) {}
+import java.time.Instant;
+
+public record EvaluateResponse(
+        String variant,
+        String message,
+        NextMaintenance nextMaintenance,
+        Instant serverTime) {
+}

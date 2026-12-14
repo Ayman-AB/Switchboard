@@ -156,7 +156,7 @@ export default function HistoryPage() {
                         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{getInitials(row.actor)}</div>
                         <div className="min-w-0 flex-1 space-y-1.5 text-sm">
                           <div>
-                            <b className="font-semibold">{row.actor}</b> {row.action.toLowerCase()} on{" "}
+                            <b className="font-semibold">{row.actor}</b> {row.action.toLowerCase().replace(/_/g, " ")} on{" "}
                             <Link href={`/flags/${row.flagKey}`} className="font-medium text-primary hover:underline">{row.flagName}</Link>
                             <span className="text-muted-foreground"> in {row.projectName}</span>
                           </div>

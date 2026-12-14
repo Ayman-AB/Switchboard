@@ -12,7 +12,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/switchboard/api";
 
-type Outcome = { status: number; variant: string | null; message: string; latency: number };
+type NextMaintenance = { startsAt: string; endsAt: string; message: string };
+type Outcome = {
+  status: number;
+  variant: string | null;
+  message: string;
+  nextMaintenance: NextMaintenance | null;
+  serverTime: string | null;
+  latency: number;
+};
 
 const countries = [
   ["US", "United States"],
@@ -47,7 +55,12 @@ export default function PlaygroundPage() {
         headers: { Authorization: `Bearer ${apiKey.trim()}`, "Content-Type": "application/json" },
         body: JSON.stringify({ flag: flagKey.trim(), user }),
       });
-      let data: { variant?: string | null; message?: string } = {};
+      let data: {
+        variant?: string | null;
+        message?: string;
+        nextMaintenance?: NextMaintenance | null;
+        serverTime?: string;
+      } = {};
       try {
         data = await res.json();
       } catch {
@@ -57,6 +70,8 @@ export default function PlaygroundPage() {
         status: res.status,
         variant: data.variant ?? null,
         message: data.message ?? (res.status === 401 ? "Invalid or missing API key" : "No message"),
+        nextMaintenance: data.nextMaintenance ?? null,
+        serverTime: data.serverTime ?? null,
         latency: Math.round(performance.now() - started),
       });
     } catch {
@@ -64,6 +79,8 @@ export default function PlaygroundPage() {
         status: 0,
         variant: null,
         message: "Cannot reach the API. Is the server running?",
+        nextMaintenance: null,
+        serverTime: null,
         latency: Math.round(performance.now() - started),
       });
     } finally {
@@ -71,7 +88,12 @@ export default function PlaygroundPage() {
     }
   }
 
-  const rawJson = outcome ? JSON.stringify({ variant: outcome.variant, message: outcome.message }, null, 2) : "";
+  const rawJson = outcome ? JSON.stringify({
+    variant: outcome.variant,
+    message: outcome.message,
+    ...(outcome.nextMaintenance ? { nextMaintenance: outcome.nextMaintenance } : {}),
+    ...(outcome.serverTime ? { serverTime: outcome.serverTime } : {}),
+  }, null, 2) : "";
 
   return (
     <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-8 sm:py-10">
@@ -225,6 +247,17 @@ export default function PlaygroundPage() {
                   </>
                 )}
               </div>
+
+              {outcome.nextMaintenance && (
+                <div className="rounded-xl border bg-background p-4">
+                  <h3 className="text-sm font-semibold">Scheduled maintenance</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Starts {new Date(outcome.nextMaintenance.startsAt).toLocaleString()} · Ends{" "}
+                    {new Date(outcome.nextMaintenance.endsAt).toLocaleString()}
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm">{outcome.nextMaintenance.message}</p>
+                </div>
+              )}
 
               <div className="overflow-hidden rounded-xl border bg-zinc-950 text-zinc-100 dark:bg-zinc-900">
                 <span className="block border-b border-white/10 px-4 py-2 text-xs text-zinc-400">Raw response</span>

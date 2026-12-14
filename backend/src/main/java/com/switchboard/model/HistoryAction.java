@@ -1,0 +1,15 @@
+package com.switchboard.model;
+
+public enum HistoryAction {
+    CREATED,
+    UPDATED,
+    ENABLED,
+    DISABLED,
+    MAINTENANCE,
+    DELETED,
+    MAINTENANCE_SCHEDULED,
+    MAINTENANCE_STARTED,
+    MAINTENANCE_ENDED,
+    MAINTENANCE_CANCELED,
+    MAINTENANCE_MISSED
+}

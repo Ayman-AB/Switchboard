@@ -1,7 +1,9 @@
 package com.switchboard.dao;
 
+import java.time.Clock;
 import java.util.List;
 
+import com.switchboard.model.HistoryAction;
 import com.switchboard.model.Flag;
 import com.switchboard.model.FlagConfig;
 import com.switchboard.model.FlagHistory;
@@ -9,6 +11,7 @@ import com.switchboard.model.Project;
 import com.switchboard.model.User;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
@@ -17,6 +20,9 @@ public class FlagDAO {
 
     @PersistenceContext(unitName = "default")
     private EntityManager entityManager;
+
+    @Inject
+    private Clock clock;
 
     /** Tous les flags d'un projet avec leur config pour un environnement (DEV ou PROD). */
     public List<FlagConfig> findConfigs(Long projectId, String env) {
@@ -50,6 +56,18 @@ public class FlagDAO {
                 .orElse(null);
     }
 
+    public FlagConfig lockConfig(Long flagId, String env) {
+        return entityManager.createQuery(
+                        "SELECT c FROM FlagConfig c WHERE c.flag.id = :flagId AND c.env = :env",
+                        FlagConfig.class)
+                .setParameter("flagId", flagId)
+                .setParameter("env", env)
+                .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+                .getResultStream()
+                .findFirst()
+                .orElse(null);
+    }
+
     public Flag createFlag(Flag flag) {
         entityManager.persist(flag);
         entityManager.flush(); // pour obtenir l'id tout de suite
@@ -67,18 +85,28 @@ public class FlagDAO {
 
     /** Ecrit une ligne dans flag_history (affichee par la page History d'Ayman). */
     public void addHistory(Project project, Flag flag, String flagKey, String env, Long userId,
-                           String action, String before, String after) {
+                           HistoryAction action, String before, String after) {
+        persistHistory(project, flag, flagKey, env, getUser(userId), action, before, after);
+    }
+
+    public void addSystemHistory(Project project, Flag flag, String flagKey, String env,
+                                 HistoryAction action, String before, String after) {
+        persistHistory(project, flag, flagKey, env, null, action, before, after);
+    }
+
+    private void persistHistory(Project project, Flag flag, String flagKey, String env, User user,
+                                HistoryAction action, String before, String after) {
         FlagHistory h = new FlagHistory();
         h.setProject(project);
         h.setFlag(flag);
         h.setFlagKey(flagKey);
         h.setEnv(env);
-        User user = getUser(userId);
         h.setUser(user);
-        h.setUserEmail(user == null ? null : user.getEmail());
-        h.setAction(action);
+        h.setUserEmail(user == null ? "System" : user.getEmail());
+        h.setAction(action.name());
         h.setBeforeState(before);
         h.setAfterState(after);
+        h.setCreatedAt(clock.instant());
         entityManager.persist(h);
     }
 
