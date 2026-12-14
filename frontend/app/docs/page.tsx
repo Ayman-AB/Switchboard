@@ -11,19 +11,26 @@ import { cn } from "@/lib/utils";
 
 const sections = [
   { id: "quick", label: "Quick start" },
+  { id: "projects", label: "Projects and dashboard" },
+  { id: "demo", label: "Demo and Playground" },
   { id: "auth", label: "Authentication" },
   { id: "evaluate", label: "Evaluate a flag" },
   { id: "responses", label: "Responses" },
   { id: "environments", label: "Environments and keys" },
   { id: "maintenance", label: "Maintenance mode" },
+  { id: "history", label: "Change history" },
   { id: "rules", label: "Targeting rules" },
+  { id: "limits", label: "Current limitations" },
   { id: "best", label: "Best practices" },
 ];
 
 const quickCode = `1. Log in and create a project      (Projects → Create project)
-2. Create a flag                    (Flags → Create flag)
-3. Create an API key                (Settings → Environments → Add API key)
-4. Call POST /evaluate from your app`;
+2. Open that project                (Projects → ⋯ → Open project)
+3. Create a flag                    (Flags → Create flag)
+4. Create an API key                (Projects → ⋯ → Manage API keys)
+   or choose a project in Settings  (Settings → Project to manage)
+5. Choose Dev or Prod and add key   (Settings → Environments → Add API key)
+6. Call POST /evaluate from your app`;
 
 const authCode = `const API = "http://localhost:8080/switchboard/api";
 const KEY = "sb_prod_YOUR_KEY"; // keep it on your server
@@ -159,11 +166,41 @@ export default function DocsPage() {
             <div className="text-sm">
               <b className="font-semibold">Before you begin</b>
               <p className="mt-1 text-muted-foreground">
-                Create a project, then choose it with <b>Apply</b> on the Projects page. Every project has two
-                environments: <code className={code}>dev</code> and <code className={code}>prod</code>.
+                Create a project, then open it from the Projects menu. Every project has two environments:
+                <code className={code}> dev</code> and <code className={code}> prod</code>.
               </p>
             </div>
           </div>
+
+          <h2 id="projects" className={h2}>
+            Projects and the dashboard
+          </h2>
+          <p className={p}>
+            Projects keep flags and API keys separate for each application. From <b>Projects</b>, use the three-dot
+            menu to open a project&apos;s flags, manage its API keys, edit it, or delete it. You can also enter{" "}
+            <b>Settings</b> directly and use <b>Project to manage</b> to select or switch projects. Selecting a project
+            in Settings also makes it the current project for the rest of the dashboard.
+          </p>
+          <p className={p}>
+            Choose <b>Dev</b> or <b>Prod</b> from the dashboard header to view and change flags for that environment.
+            Flags have independent states in each environment. The flag list supports searching and filtering by
+            status; open a flag to edit its name, description, status, or maintenance details.
+          </p>
+
+          <h2 id="demo" className={h2}>
+            Static demo and live Playground
+          </h2>
+          <p className={p}>
+            The public <Link href="/demo" className="text-primary underline underline-offset-4">Client demo</Link> is
+            an interactive, static example: you can edit the sample request and click to see a short processing
+            animation and example response. It does <b>not</b> send a request, require an API key, or evaluate the
+            edited JSON.
+          </p>
+          <p className={p}>
+            The dashboard <Link href="/playground" className="text-primary underline underline-offset-4">Playground</Link>{" "}
+            is different: it sends a real <code className={code}>POST /evaluate</code> request to the configured API.
+            Supply a valid API key for the project/environment and an existing flag key to test it.
+          </p>
 
           <h2 id="auth" className={h2}>
             Authentication
@@ -210,12 +247,14 @@ export default function DocsPage() {
           </h2>
           <p className={p}>
             Each key belongs to one project and one environment. Keys look like{" "}
-            <code className={code}>sb_dev_…</code> or <code className={code}>sb_prod_…</code>, and a key only reads the
-            flags of its own environment. A flag has its own status in <b>Dev</b> and in <b>Prod</b>, so you can test
-            a change safely before it reaches your users.
+            <code className={code}>sb_dev_…</code> or <code className={code}>sb_prod_…</code>, and a key only evaluates
+            flags in its own project and environment. You can create multiple named keys. The full secret is shown
+            when it is created; later, the dashboard shows only its prefix.
           </p>
           <p className={p}>
-            Create keys in <b>Settings → Environments</b>. If a key is exposed, revoke it there and create a new one.
+            Select the project in <b>Settings → Project to manage</b>, choose Dev or Prod in the dashboard header,
+            then create a key in <b>Settings → Environments</b>. Disable or delete a compromised key and create a
+            replacement.
           </p>
 
           <h2 id="maintenance" className={h2}>
@@ -234,7 +273,8 @@ export default function DocsPage() {
             At the end, the previous flag state is restored unless a manager changed the flag manually during the
             window. A late or missed window is recorded without turning maintenance on after its end. Overlapping
             pending/active windows for the same environment are rejected. The API does not push notifications to client
-            apps: clients should call <code className={code}>/evaluate</code> as part of their normal request flow and
+            apps: the backend scheduler must be running for transitions to occur. Clients should call{" "}
+            <code className={code}>/evaluate</code> as part of their normal request flow and
             display the returned message. <code className={code}>nextMaintenance</code> lets clients show a planned
             downtime notice before it starts. Evaluation remains read-only. Manual Maintenance mode is immediate; its
             optional “Back at” time is informational only. The dashboard also provides a ready-made maintenance page at{" "}
@@ -242,6 +282,15 @@ export default function DocsPage() {
               /maintenance
             </Link>
             , which accepts <code className={code}>?message=</code> and <code className={code}>&amp;back=</code>.
+          </p>
+
+          <h2 id="history" className={h2}>
+            Change history
+          </h2>
+          <p className={p}>
+            The dashboard <b>History</b> page shows recorded flag changes for the selected environment across the
+            projects you own. Search by text or filter by flag and actor. Entries include the action, before/after
+            states, project, actor, and timestamp.
           </p>
 
           <h2 id="rules" className={h2}>
@@ -253,6 +302,18 @@ export default function DocsPage() {
             decides the result. If no rule matches, the answer is <code className={code}>OFF</code>. Editing rules from
             the dashboard is not available yet.
           </p>
+
+          <h2 id="limits" className={h2}>
+            Current limitations
+          </h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-muted-foreground">
+            <li>Targeting rules can affect evaluation, but there is no dashboard UI to create or edit them.</li>
+            <li>The Settings sections named General and Team access are placeholders; team/member management is not available.</li>
+            <li>API keys can be created, disabled, and deleted. There is no dedicated key-rotation operation; create a replacement key, update your application, then disable or delete the old key.</li>
+            <li>Scheduled maintenance transitions are processed by the running backend; if it is offline, a transition can be delayed or the window can be recorded as missed.</li>
+            <li>The public Client demo always shows its fixed example response. Use the dashboard Playground to test real evaluations.</li>
+            <li>API key descriptions are not persisted; the saved key name is what appears in the key list.</li>
+          </ul>
 
           <h2 id="best" className={h2}>
             Best practices
