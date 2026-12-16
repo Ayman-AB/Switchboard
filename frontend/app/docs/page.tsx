@@ -184,7 +184,8 @@ export default function DocsPage() {
           <p className={p}>
             Choose <b>Dev</b> or <b>Prod</b> from the dashboard header to view and change flags for that environment.
             Flags have independent states in each environment. The flag list supports searching and filtering by
-            status; open a flag to edit its name, description, status, or maintenance details.
+            status. Open a flag to manage its overview and status together, with Maintenance and Targeting rules in
+            separate sidebar sections.
           </p>
 
           <h2 id="demo" className={h2}>
@@ -288,9 +289,9 @@ export default function DocsPage() {
             Change history
           </h2>
           <p className={p}>
-            The dashboard <b>History</b> page shows recorded flag changes for the selected environment across the
-            projects you own. Search by text or filter by flag and actor. Entries include the action, before/after
-            states, project, actor, and timestamp.
+            The dashboard <b>History</b> page shows recorded flag and targeting-rule changes for the selected
+            environment across the projects you own. Search by text or filter by flag and actor. Entries include
+            the action, before/after details, project, actor, and timestamp.
           </p>
 
           <h2 id="rules" className={h2}>
@@ -299,15 +300,16 @@ export default function DocsPage() {
           <p className={p}>
             When a flag is ON and has no rules, everyone gets <code className={code}>ON</code>. When it has rules, the
             API checks them in order and the first rule whose attribute <i>is</i> the given value (case-insensitive)
-            decides the result. If no rule matches, the answer is <code className={code}>OFF</code>. Editing rules from
-            the dashboard is not available yet.
+            decides the result. If no rule matches, the answer is <code className={code}>OFF</code>. Add rules from a
+            flag&apos;s three-dot menu or its Rules table; rules belong to the currently selected environment. Edit a
+            saved rule from its row actions, or use the arrows to change its priority.
           </p>
 
           <h2 id="limits" className={h2}>
             Current limitations
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-muted-foreground">
-            <li>Targeting rules can affect evaluation, but there is no dashboard UI to create or edit them.</li>
+            <li>Rules currently support case-insensitive exact text matches with an ON or OFF result. Other match operators are not available yet.</li>
             <li>The Settings sections named General and Team access are placeholders; team/member management is not available.</li>
             <li>API keys can be created, disabled, and deleted. There is no dedicated key-rotation operation; create a replacement key, update your application, then disable or delete the old key.</li>
             <li>Scheduled maintenance transitions are processed by the running backend; if it is offline, a transition can be delayed or the window can be recorded as missed.</li>

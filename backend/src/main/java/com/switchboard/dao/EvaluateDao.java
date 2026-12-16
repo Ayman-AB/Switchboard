@@ -38,7 +38,7 @@ public class EvaluateDao {
     }
 
     public List<FlagRule> findRules(Long configId) {
-        return em.createQuery("select r from FlagRule r where r.flagConfig.id = :c order by r.position", FlagRule.class)
+        return em.createQuery("select r from FlagRule r where r.flagConfig.id = :c order by r.position, r.id", FlagRule.class)
                  .setParameter("c", configId).getResultList();
     }
 }

@@ -6,9 +6,10 @@ Switchboard is a feature-flag service with a web dashboard and an evaluation API
 
 - Create and manage projects, flags, and project-specific API keys.
 - Set a flag to `ON`, `OFF`, or `MAINTENANCE` independently in Dev and Prod.
+- Manage flag overview and status together, with separate sections for scheduled maintenance and targeting rules.
 - Evaluate a flag for a sample user through `POST /evaluate`.
 - Schedule a maintenance window with a client-facing message; the flag enters maintenance at the start and its previous state is restored at the end unless it was changed manually.
-- Review flag changes in the History page.
+- Review flag and targeting-rule changes in the History page.
 - Try a fixed, no-network client example at `/demo`, or make real API requests from the authenticated dashboard Playground at `/playground`.
 
 The public guide is available at `/docs`. It describes the dashboard workflow, API request/response, scheduled maintenance, and known product gaps.
@@ -34,6 +35,7 @@ The default local API base URL is `http://localhost:8080/switchboard/api`. Manag
 | Authentication | `POST /auth/register`, `/auth/login`, `/auth/logout`; `GET /auth/me`; `POST /auth/send-reset-code`, `/auth/reset-password` | Account, session, and password reset |
 | Projects | `GET/POST /projects`; `POST /projects/{id}/select`, `/projects/{id}/update`; `DELETE /projects/{id}` | Manage and select owned projects |
 | Flags | `GET/POST /flags`; `GET /flags/{key}`; `POST /flags/{key}/update`, `/flags/{key}/status`; `DELETE /flags/{key}` | Manage flags and their environment state |
+| Targeting rules | `GET/POST /flags/{key}/rules`; `PUT/DELETE /flags/{key}/rules/{ruleId}`; `POST /flags/{key}/rules/{ruleId}/move` | List, add, edit, reorder, and delete per-environment rules |
 | API keys | `GET/POST /keys`; `PUT /keys/{id}/status`; `DELETE /keys/{id}` | Create, list, disable/enable, and delete keys |
 | History | `GET /history?environment=dev\|prod` | Read flag changes across the user's projects |
 | Maintenance | `GET/POST /flags/{key}/maintenance-schedules`; `POST /flags/{key}/maintenance-schedules/{scheduleId}/cancel` | List, schedule, and cancel maintenance windows |
@@ -43,7 +45,7 @@ Management routes use the authenticated browser session. Routes that accept form
 
 ## Current limitations
 
-- The dashboard does not yet provide an editor for targeting rules.
+- Rules currently support case-insensitive exact text matches with an `ON` or `OFF` result. Their priority can be changed; other match operators are not available yet.
 - Settings' General and Team access sections are placeholders; team/member management is not implemented.
 - API keys can be created, disabled, or deleted, but there is no dedicated rotation endpoint. Create a replacement, update clients, and then disable/delete the old key.
 - API key descriptions are not persisted; the key name is saved.

@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ExternalLink, ListFilter, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { RuleDialog } from "@/components/dashboard/rule-dialog";
 import { PageHead } from "@/components/dashboard/page-head";
 import { useDashboard } from "@/components/dashboard/dashboard-provider";
 import { StatusBadge } from "@/components/dashboard/status-badge";
@@ -59,6 +60,9 @@ export default function FlagsPage() {
 
   // suppression
   const [toDelete, setToDelete] = useState<Flag | null>(null);
+
+  // ajout d'une règle depuis le menu d'un flag
+  const [ruleFlag, setRuleFlag] = useState<Flag | null>(null);
 
   const filtered = flags.filter(
     (f) =>
@@ -232,7 +236,7 @@ export default function FlagsPage() {
                   className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                   tabIndex={0}
                   onClick={(event) => {
-                    if (event.target instanceof Element && event.target.closest("button, a, input, [role='switch']")) {
+                    if (event.target instanceof Element && event.target.closest("button, a, input, [role='switch'], [role='menuitem']")) {
                       return;
                     }
                     router.push(`/flags/${encodeURIComponent(flag.key)}`);
@@ -283,6 +287,9 @@ export default function FlagsPage() {
                           </DropdownMenuItem>
                           <DropdownMenuItem onSelect={() => openEdit(flag)}>
                             <Pencil className="size-4" /> Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => setRuleFlag(flag)}>
+                            <ListFilter className="size-4" /> Add rule
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive focus:text-destructive"
@@ -479,6 +486,16 @@ export default function FlagsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {ruleFlag && (
+        <RuleDialog
+          open={!!ruleFlag}
+          onOpenChange={(open) => !open && setRuleFlag(null)}
+          flagKey={ruleFlag.key}
+          flagName={ruleFlag.name}
+          environment={env}
+        />
+      )}
     </div>
   );
 }

@@ -67,8 +67,9 @@ public class EvaluationService {
             return new EvaluateResponse("OFF", "Flag is disabled", nextMaintenance, now);
         }
 
+        var rules = evaluateDao.findRules(config.getId());
         if (request.user() != null) {
-            for (var rule : evaluateDao.findRules(config.getId())) {
+            for (var rule : rules) {
                 String actual = request.user().get(rule.getAttribute());
                 if ("is".equalsIgnoreCase(rule.getOperator())
                         && actual != null
@@ -78,7 +79,7 @@ public class EvaluationService {
             }
         }
 
-        if (evaluateDao.findRules(config.getId()).isEmpty()) {
+        if (rules.isEmpty()) {
             return new EvaluateResponse("ON", "Flag is enabled", nextMaintenance, now);
         }
         return new EvaluateResponse("OFF", "No rule matched", nextMaintenance, now);

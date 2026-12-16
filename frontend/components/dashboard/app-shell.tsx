@@ -14,7 +14,16 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from 
 import { displayName, initialsOf } from "@/lib/user";
 import { cn } from "@/lib/utils";
 
-const labels: Record<string, string> = { projects: "Projects", flags: "Flags", playground: "Playground", history: "History", settings: "Settings" };
+const labels: Record<string, string> = {
+  projects: "Projects",
+  flags: "Flags",
+  playground: "Playground",
+  history: "History",
+  settings: "Settings",
+  status: "Status",
+  maintenance: "Maintenance",
+  rules: "Targeting rules",
+};
 const humanize = (key: string) => {
   const s = key.replace(/-/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -22,13 +31,16 @@ const humanize = (key: string) => {
 
 function Breadcrumb() {
   const pathname = usePathname();
-  const [root, key] = (pathname ?? "").split("/").filter(Boolean);
+  const [root, key, section] = (pathname ?? "").split("/").filter(Boolean);
   const crumbs: { label: string; href?: string }[] = [];
   if (root) {
     crumbs.push({ label: labels[root] ?? humanize(root), href: key ? `/${root}` : undefined });
   }
   if (key) {
-    crumbs.push({ label: humanize(key) });
+    crumbs.push({ label: humanize(key), href: section ? `/${root}/${key}` : undefined });
+  }
+  if (section) {
+    crumbs.push({ label: labels[section] ?? humanize(section) });
   }
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
