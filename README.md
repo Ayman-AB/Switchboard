@@ -1,3 +1,12 @@
+---
+title: Switchboard
+emoji: 🚦
+colorFrom: blue
+colorTo: purple
+sdk: docker
+app_port: 8080
+---
+
 # Switchboard
 
 Switchboard is a feature-flag service with a web dashboard and an evaluation API. Flags are scoped to a project and to one of its two environments (`dev` or `prod`).
@@ -17,14 +26,18 @@ The public guide is available at `/docs`. It describes the dashboard workflow, A
 ## Application layout
 
 - `frontend/`: Next.js 15, React 19 and TypeScript application.
-- `backend/`: Java 21 Jakarta EE WAR, built with Maven and deployed to WildFly.
-- Database: PostgreSQL via the `java:app/jdbc/featureflags` JNDI datasource.
+- `backend/`: Java 21 Jakarta EE WAR, built with Maven and deployed to WildFly 41.
+- Database: PostgreSQL via the `java:jboss/datasources/FeatureFlagsDS` JNDI datasource, with Flyway migrations.
 
 The frontend dashboard uses the backend session for management actions. The evaluation endpoint is intended for app/server integrations and authenticates with a project/environment API key.
 
 ## Run locally
 
 See [SETUP-LOCAL.md](./SETUP-LOCAL.md) for prerequisites, local database configuration, run commands, and email setup for password reset.
+
+For the Render Docker deployment, see [DEPLOY-RENDER.md](./DEPLOY-RENDER.md).
+
+For a Hugging Face Docker Space deployment, see [DEPLOY-HUGGINGFACE.md](./DEPLOY-HUGGINGFACE.md).
 
 ## API overview
 
@@ -50,7 +63,8 @@ Management routes use the authenticated browser session. Routes that accept form
 - API keys can be created, disabled, or deleted, but there is no dedicated rotation endpoint. Create a replacement, update clients, and then disable/delete the old key.
 - API key descriptions are not persisted; the key name is saved.
 - `/demo` is a static UI example and never calls the API. Use `/playground` for a live evaluation.
-- The local database datasource is currently declared in backend source with local development settings. Replace it with externally managed credentials/configuration before using a shared or production environment.
+- Production datasource credentials are supplied through environment variables; no database password is stored in source.
+- The database schema is managed by Flyway migrations; Hibernate validates the schema at application startup.
 - Password-reset email currently uses Gmail SMTP and requires `GMAIL_USERNAME` and `GMAIL_APP_PASSWORD`.
 
 ## Validation
