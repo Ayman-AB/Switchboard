@@ -12,6 +12,9 @@ import jakarta.ws.rs.ext.Provider;
 import jakarta.ws.rs.container.PreMatching;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Provider
 @PreMatching
@@ -19,8 +22,11 @@ import java.io.IOException;
 public class CorsFilter
         implements ContainerRequestFilter, ContainerResponseFilter {
 
-    private static final String FRONTEND_ORIGIN =
-            "http://localhost:3000";
+    private static final Set<String> ALLOWED_ORIGINS = Arrays.stream(
+                    System.getenv().getOrDefault("CORS_ALLOWED_ORIGINS", "http://localhost:3000").split(","))
+            .map(String::trim)
+            .filter(origin -> !origin.isEmpty())
+            .collect(Collectors.toUnmodifiableSet());
 
     @Override
     public void filter(ContainerRequestContext request)
@@ -40,11 +46,11 @@ public class CorsFilter
 
         String origin = request.getHeaderString("Origin");
 
-        if (FRONTEND_ORIGIN.equals(origin)) {
+        if (origin != null && ALLOWED_ORIGINS.contains(origin)) {
             var headers = response.getHeaders();
 
             headers.putSingle(
-                    "Access-Control-Allow-Origin", FRONTEND_ORIGIN);
+                    "Access-Control-Allow-Origin", origin);
             headers.putSingle(
                     "Access-Control-Allow-Credentials", "true");
             headers.putSingle(
