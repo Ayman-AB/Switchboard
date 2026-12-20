@@ -4,13 +4,12 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
 
 @Path("/health")
+@Produces(MediaType.TEXT_PLAIN)
 public class HealthController {
     @GET
-    @Produces(MediaType.TEXT_PLAIN)
-    public Response health() {
-        return Response.ok("ok").build();
+    public String health() {
+        return "ok";
     }
 }

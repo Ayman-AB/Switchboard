@@ -1,4 +1,4 @@
-embed-server --std-out=echo
+embed-server --std-out=echo --server-config=standalone.xml
 /subsystem=datasources/jdbc-driver=postgresql:add(driver-name=postgresql,driver-module-name=org.postgresql,driver-class-name=org.postgresql.Driver)
-data-source add --name=FeatureFlagsDS --jndi-name=java:jboss/datasources/FeatureFlagsDS --driver-name=postgresql --connection-url="jdbc:postgresql://${env.DB_HOST}:${env.DB_PORT:5432}/${env.DB_NAME}?sslmode=${env.DB_SSL_MODE:require}" --user-name="${env.DB_USER}" --password="${env.DB_PASSWORD}" --enabled=true --background-validation=true --background-validation-millis=60000
+/subsystem=datasources/data-source=FeatureFlagsDS:add(jndi-name=java:jboss/datasources/FeatureFlagsDS,driver-name=postgresql,connection-url="${env.DB_JDBC_URL}",user-name="${env.DB_USER}",password="${env.DB_PASSWORD}",min-pool-size=0,max-pool-size=5,validate-on-match=true,check-valid-connection-sql="SELECT 1")
 stop-embedded-server

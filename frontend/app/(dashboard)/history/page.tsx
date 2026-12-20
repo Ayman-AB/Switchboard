@@ -10,6 +10,7 @@ import { useUser } from "@/components/user-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { API } from "@/lib/api";
 
 type Day = "Today" | "Yesterday" | "Earlier";
 type Entry = {
@@ -24,7 +25,7 @@ type Entry = {
   afterState: string | null;
 };
 
-const HISTORY_URL = "http://localhost:8080/switchboard/api/history";
+const HISTORY_URL = `${API}/history`;
 
 const days: Day[] = ["Today", "Yesterday", "Earlier"];
 

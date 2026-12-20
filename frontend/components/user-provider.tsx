@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useState } from "react";
+import { API } from "@/lib/api";
 
 export type User = {
   id: number;
@@ -19,7 +20,7 @@ type UserContextValue = {
 };
 
 const UserContext = createContext<UserContextValue | null>(null);
-const AUTH_URL = "http://localhost:8080/switchboard/api/auth";
+const AUTH_URL = `${API}/auth`;
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);

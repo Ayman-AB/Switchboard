@@ -85,7 +85,6 @@
             <version>2.2.0</version>
             <scope>provided</scope>
         </dependency>
-        <!-- needed for @DataSourceDefinition (jakarta.annotation.sql) -->
         <dependency>
             <groupId>jakarta.annotation</groupId>
             <artifactId>jakarta.annotation-api</artifactId>
@@ -103,16 +102,7 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>42.7.7</version>
-        </dependency>
-        <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-core</artifactId>
-            <version>11.13.1</version>
-        </dependency>
-        <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-database-postgresql</artifactId>
-            <version>11.13.1</version>
+            <scope>provided</scope>
         </dependency>
 
         <!-- Tests -->

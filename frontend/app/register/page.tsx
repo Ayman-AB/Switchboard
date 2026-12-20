@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRouter } from "next/dist/client/components/navigation";
+import { API } from "@/lib/api";
 import { toast } from "sonner";
 
 export default function RegisterPage() {
@@ -31,7 +32,7 @@ export default function RegisterPage() {
 
   async function createAccount() {
     try {
-      const response = await fetch(`http://localhost:8080/switchboard/api/auth/register`, {
+      const response = await fetch(`${API}/auth/register`, {
         method: "POST",
         body: new URLSearchParams({ fullname: name, email, password }),
       });

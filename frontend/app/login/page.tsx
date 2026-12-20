@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUser } from "@/components/user-provider";
+import { API } from "@/lib/api";
 import { toast } from "sonner";
 
 export default function LoginPage() {
@@ -26,7 +27,7 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await fetch("http://localhost:8080/switchboard/api/auth/login", {
+      const response = await fetch(`${API}/auth/login`, {
         method: "POST",
         credentials: "include",
         body: new URLSearchParams({ email, password }),

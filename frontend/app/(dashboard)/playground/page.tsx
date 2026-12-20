@@ -9,8 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/switchboard/api";
+import { API } from "@/lib/api";
 
 type NextMaintenance = { startsAt: string; endsAt: string; message: string };
 type Outcome = {
@@ -50,7 +49,7 @@ export default function PlaygroundPage() {
     const user: Record<string, string> = { country, plan };
     if (userId.trim()) user.userId = userId.trim();
     try {
-      const res = await fetch(`${API_URL}/evaluate`, {
+      const res = await fetch(`${API}/evaluate`, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey.trim()}`, "Content-Type": "application/json" },
         body: JSON.stringify({ flag: flagKey.trim(), user }),

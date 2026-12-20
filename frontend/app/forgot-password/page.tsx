@@ -9,6 +9,7 @@ import { AuthPageShell } from "@/components/auth-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { API } from "@/lib/api";
 import { toast } from "sonner";
 
 type ResetStep = "verify-email" | "reset-password";
@@ -31,7 +32,7 @@ export default function ForgotPasswordPage() {
     if (!codeSent) {
       setSendingCode(true);
       try {
-        const response = await fetch("http://localhost:8080/switchboard/api/auth/send-reset-code", {
+        const response = await fetch(`${API}/auth/send-reset-code`, {
           method: "POST",
           body: new URLSearchParams({ email }),
         });
@@ -58,7 +59,7 @@ export default function ForgotPasswordPage() {
         toast.success("Reset code sent. Check your email.");
       } catch (sendError) {
         console.error("Error sending password reset code:", sendError);
-        toast.error("Could not reach the backend at localhost:8080. Make sure it is running and try again.");
+        toast.error("Could not reach the backend. Please try again in a moment.");
       } finally {
         setSendingCode(false);
       }
@@ -87,7 +88,7 @@ export default function ForgotPasswordPage() {
 
     setResettingPassword(true);
     try {
-      const response = await fetch("http://localhost:8080/switchboard/api/auth/reset-password", {
+      const response = await fetch(`${API}/auth/reset-password`, {
         method: "POST",
         body: new URLSearchParams({
           email,
