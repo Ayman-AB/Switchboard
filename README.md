@@ -27,4 +27,4 @@ The API key is read only by the server-side `/api/evaluate` route. Do not rename
 
 The promotional flag is evaluated in the background so it does not delay the product page. During entry, the visitor rule and home-page flag are evaluated in parallel. A slow or sleeping Switchboard backend can still delay a required access decision; the app shows a loading state while that request is in progress.
 
-The API route has a 25-second default timeout, configurable with `SWITCHBOARD_TIMEOUT_MS`.
+The API route allows up to 60 seconds for Switchboard evaluation. Its Vercel function duration is explicitly set to 60 seconds; configure `SWITCHBOARD_TIMEOUT_MS` no higher than this limit.

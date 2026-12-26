@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+export const maxDuration = 60;
+
 const ALLOWED_FLAGS = new Set([
   "shop-home",
   "shop-checkout",
@@ -46,7 +48,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const timeoutMs = Number(process.env.SWITCHBOARD_TIMEOUT_MS) || 25000;
+  const timeoutMs = Number(process.env.SWITCHBOARD_TIMEOUT_MS) || 60000;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
