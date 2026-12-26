@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MonShop — Next.js demo
 
-## Getting Started
+Next.js version of the PHP demo shop in `../htdocs`. The PHP source is left unchanged.
 
-First, run the development server:
+## Run locally
 
-```bash
+The local `.env.local` has already been populated from the PHP app's configuration and is ignored by Git. For a fresh copy of this project:
+
+1. Copy `.env.example` to `.env.local`.
+2. Set `SWITCHBOARD_API_KEY` in `.env.local`.
+3. Run:
+
+```powershell
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The API key is read only by the server-side `/api/evaluate` route. Do not rename it to a `NEXT_PUBLIC_*` variable or put a production key in a browser app. Allow your deployment's server to reach the Switchboard API; browser CORS does not apply to this server-to-server request.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## What it demonstrates
 
-## Learn More
+- `order-rules` checks the submitted name, country, and city before admitting a visitor.
+- `shop-home` controls the home page; `promo-banner` controls the promotion.
+- `shop-checkout` controls access to checkout.
+- Cart and visitor data are kept in the current browser session only. The checkout is simulated and does not process or store payment details.
 
-To learn more about Next.js, take a look at the following resources:
+The promotional flag is evaluated in the background so it does not delay the product page. During entry, the visitor rule and home-page flag are evaluated in parallel. A slow or sleeping Switchboard backend can still delay a required access decision; the app shows a loading state while that request is in progress.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The API route has a 25-second default timeout, configurable with `SWITCHBOARD_TIMEOUT_MS`.
